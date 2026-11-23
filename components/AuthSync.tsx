@@ -6,10 +6,14 @@ import { pullProfile, pushProfile } from '@/lib/sync';
 import { sanitizeProfile } from '@/lib/profile';
 import { useHydrated, useStore } from '@/lib/store';
 
+const OWNER_KEY = 'fitpulse-owner';
+
 /**
  * Relie le profil au compte :
  * - à la connexion, le profil du compte est chargé (on saute le questionnaire de départ) ;
  * - sans profil sur le compte, le profil de cet appareil est envoyé ;
+ * - si un AUTRE compte se connecte sur le même appareil, les données locales de l'ancien compte sont effacées,
+ *   pour que deux personnes ne voient jamais les données de l'autre ;
  * - ensuite, chaque modification est sauvegardée.
  */
 export default function AuthSync() {
@@ -27,6 +31,31 @@ export default function AuthSync() {
       userId.current = uid;
       ready.current = false;
       if (!uid) return;
+
+      let owner: string | null = null;
+      try {
+        owner = localStorage.getItem(OWNER_KEY);
+      } catch {
+        /* stockage indisponible */
+      }
+      if (owner && owner !== uid) {
+        useStore.setState({
+          history: [],
+          bodyMetrics: [],
+          profile: sanitizeProfile(undefined),
+          active: null,
+          restEndsAt: null,
+          meals: [],
+          plan: null,
+          shoppingChecked: {},
+        });
+      }
+      try {
+        localStorage.setItem(OWNER_KEY, uid);
+      } catch {
+        /* ignore */
+      }
+
       const remote = await pullProfile();
       if (!active || userId.current !== uid) return;
       if (remote && typeof remote === 'object') {

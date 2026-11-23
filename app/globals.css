@@ -112,3 +112,7 @@ input[type='number'] { -moz-appearance: textfield; }
 /* Carte sélectionnée (onboarding, réglages) */
 .pick { @apply w-full rounded-2xl border border-line bg-panel p-4 text-left transition; }
 .pick-on { @apply border-cream bg-cream text-ink; }
+
+/* Carte thermique anatomique : zones cliquables et accessibles au clavier */
+.heat-zone { transition: fill 0.4s, stroke 0.2s; }
+.heat-zone:focus-visible { stroke: #FFFFFF; stroke-width: 3px; }

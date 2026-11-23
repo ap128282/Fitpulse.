@@ -96,6 +96,8 @@ export interface UserProfile {
   allergies: Allergy[];
   /** Objectif calorique choisi manuellement (sinon calculé). */
   calorieTarget?: number;
+  /** Poids de ta barre (kg) pour le calculateur de disques : 20, 15, barre EZ... */
+  barKg: number;
 }
 
 /** Orthographe française demandée dans le cahier des charges. */
@@ -178,6 +180,50 @@ export interface PlannedWorkout {
   duration: number;
   estimatedMin: number;
   exercises: PlannedExercise[];
+  /** Détail du temps : échauffement + séries + repos + transitions = durée choisie. */
+  budget?: TimeBudget;
+}
+
+export interface TimeBudget {
+  warmupSec: number;
+  workSec: number;
+  restSec: number;
+  transitionSec: number;
+  totalSec: number;
+  targetSec: number;
+  /** Ce que l'IA a ajusté pour tenir dans le temps (repos raccourcis, séries retirées...). */
+  notes: string[];
+}
+
+export interface MeasurementEntry {
+  /** YYYY-MM-DD */
+  date: string;
+  weightKg?: number;
+  chestCm?: number;
+  waistCm?: number;
+  hipsCm?: number;
+  armCm?: number;
+  thighCm?: number;
+}
+
+export interface WeekSession {
+  /** 0 = lundi ... 6 = dimanche */
+  day: number;
+  focus: Focus;
+  /** Muscles qui reçoivent environ 65 % du volume de cette séance (priorités + besoins du sport). */
+  emphasis: Muscle[];
+  title: string;
+  why: string;
+  workout: PlannedWorkout;
+}
+
+export interface WeekPlan {
+  createdAt: string;
+  /** YYYY-MM-DD du lundi de la semaine */
+  weekStart: string;
+  sessions: WeekSession[];
+  /** Part du volume (séries) sur les muscles mis en avant, le reste assure l'équilibre. */
+  split: { emphasis: number; balance: number };
 }
 
 export interface LoggedSet {

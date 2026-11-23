@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Plus } from 'lucide-react';
+import MeasurementsPanel from '@/components/MeasurementsPanel';
 import { dayKey, useHydrated, useStore } from '@/lib/store';
 import { epley1RM } from '@/lib/ai-engine';
 
@@ -180,6 +181,10 @@ export default function AnalyticsPage() {
           </button>
         </form>
       </section>
+
+      <div id="mensurations">
+        <MeasurementsPanel />
+      </div>
     </div>
   );
 }

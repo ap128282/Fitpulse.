@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bot, ChevronDown, Info, Play, RefreshCw, Send, Settings2, Sparkles } from 'lucide-react';
+import { AlertTriangle, Bot, ChevronDown, Info, Play, RefreshCw, Send, Settings2, Sparkles, Timer } from 'lucide-react';
 import DurationPicker from '@/components/DurationPicker';
 import ExerciseDemo from '@/components/ExerciseDemo';
 import { recentSlugs, useHydrated, useStore } from '@/lib/store';
+import { computeFatigue, fatigueWarnings, hoursLabel } from '@/lib/fatigue';
 import { FOCUS_LABEL, FOCUS_SHORT, GEAR_LABEL, parseCoachRequest, TECHNIQUE_LABEL } from '@/lib/ai-engine';
 import { ALL_MUSCLES, GOAL_LABEL, MUSCLE_LABEL, STYLE_LABEL, durationLabel } from '@/lib/profile';
 import type { ChatTurn, CoachResponse, CoachingStyle, Goal, Muscle, PlannedWorkout, UserProfile } from '@/lib/types';
@@ -51,6 +52,7 @@ export default function CoachPage() {
   const [muscle, setMuscle] = useState<Muscle | null>(null);
   const [loading, setLoading] = useState(false);
   const [offline, setOffline] = useState<'no_key' | 'failed' | null>(null);
+  const fatigue = useMemo(() => computeFatigue(history), [history]);
   const idRef = useRef(1);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -59,6 +61,12 @@ export default function CoachPage() {
       setMessages([{ id: 0, role: 'coach', text: greeting(profile.coachingStyle, profile.name) }]);
     }
   }, [hydrated, messages.length, profile.coachingStyle, profile.name]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const q = new URLSearchParams(window.location.search).get('q');
+    if (q) setInput(q.slice(0, 300));
+  }, [hydrated]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -76,12 +84,15 @@ export default function CoachPage() {
     const callProfile: UserProfile = { ...profile, goal: effGoal, duration: effDuration };
 
     // Les réglages rapides sont transmis au coach comme contexte de la demande.
+    const tired = Object.values(fatigue).filter((f) => f.level === 'modere' || f.level === 'eleve');
+    const tiredHint = tired.length > 0 ? `muscles encore fatigués (indicatif) : ${tired.map((f) => MUSCLE_LABEL[f.muscle].toLowerCase()).join(', ')}` : '';
     const hints = [
       `durée exacte disponible : ${effDuration} min`,
+      tiredHint,
       muscle && !intent.muscle ? `muscle ciblé : ${MUSCLE_LABEL[muscle]}` : '',
       goal && !intent.goal ? `objectif du jour : ${GOAL_LABEL[goal]}` : '',
     ].filter(Boolean);
-    const message = hints.length > 0 && (duration !== null || muscle || goal) ? `${text}\n(${hints.join(' ; ')})` : text;
+    const message = hints.length > 0 && (duration !== null || muscle || goal || tiredHint) ? `${text}\n(${hints.join(' ; ')})` : text;
 
     const turns: ChatTurn[] = messages.slice(-8).map((m) => ({ role: m.role, text: m.text }));
     setMessages((m) => [...m, { id: idRef.current++, role: 'user', text }]);
@@ -252,6 +263,35 @@ export default function CoachPage() {
                       </li>
                     ))}
                   </ul>
+                  {m.plan.budget && (
+                    <div className="mt-3 rounded-lg bg-panel p-2.5 text-[11px]">
+                      <p className="mb-0.5 flex items-center gap-1.5 font-bold">
+                        <Timer size={12} className="text-royal-light" />
+                        Budget temps : {Math.round(m.plan.budget.totalSec / 60)} min sur {Math.round(m.plan.budget.targetSec / 60)}
+                      </p>
+                      <p className="tabular-nums text-muted">
+                        Échauffement {Math.round(m.plan.budget.warmupSec / 60)} · séries {Math.round(m.plan.budget.workSec / 60)} · repos {Math.round(m.plan.budget.restSec / 60)} · transitions {Math.round(m.plan.budget.transitionSec / 60)} min
+                      </p>
+                      {m.plan.budget.notes.map((n) => (
+                        <p key={n} className="mt-0.5 text-royal-light">
+                          {n}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                  {(() => {
+                    const w = fatigueWarnings(m.plan.exercises.map((e) => e.muscle), fatigue);
+                    if (w.length === 0) return null;
+                    return (
+                      <p role="status" className="mt-2 flex items-start gap-2 rounded-lg bg-panel p-2.5 text-[11px] ring-1 ring-ember">
+                        <AlertTriangle size={13} className="mt-0.5 shrink-0 text-ember" />
+                        <span>
+                          <span className="font-bold">Risque de surcharge (indicatif) : </span>
+                          {w.map((x) => `${MUSCLE_LABEL[x.muscle].toLowerCase()} (prêt dans ${hoursLabel(x.hoursToFresh)})`).join(', ')}. Tu restes libre de lancer la séance.
+                        </span>
+                      </p>
+                    );
+                  })()}
                   <p className="mt-2 text-[11px] text-muted">Chaque exercice démarre par une série d&apos;échauffement adaptée.</p>
                   <div className="mt-3 flex gap-2">
                     <button

@@ -17,13 +17,12 @@ import {
   Muscle,
   PlannedExercise,
   PlannedWorkout,
-  restSeconds,
   suggestedFocus,
   UserProfile,
   WARMUP_REST_SECONDS,
 } from './ai-engine';
 import { DEFAULT_PROFILE, sanitizeProfile } from './profile';
-import type { MealEntry, MealPlan, Place } from './types';
+import type { MealEntry, MealPlan, MeasurementEntry, Place, WeekPlan } from './types';
 import { syncBodyWeight, syncSession } from './sync';
 
 // ---------------------------------------------------------------------------
@@ -55,6 +54,9 @@ export interface ActiveWorkout {
   goal: Goal;
   startedAt: number;
   exercises: ActiveExercise[];
+  /** Durée prévue (minutes) et ajustements de temps faits par l'IA. */
+  plannedMin?: number;
+  notes?: string[];
 }
 
 export interface BodyMetric {
@@ -180,6 +182,8 @@ interface State {
   meals: MealEntry[];
   plan: MealPlan | null;
   shoppingChecked: Record<string, boolean>;
+  measurementLog: MeasurementEntry[];
+  weekPlan: WeekPlan | null;
 
   setProfile: (patch: Partial<UserProfile>) => void;
   setPlace: (place: Place) => void;
@@ -205,6 +209,9 @@ interface State {
   setPlan: (plan: MealPlan | null) => void;
   toggleShopping: (key: string) => void;
   resetShopping: () => void;
+  addMeasurement: (entry: MeasurementEntry) => void;
+  removeMeasurement: (date: string) => void;
+  setWeekPlan: (plan: WeekPlan | null) => void;
 }
 
 export const useStore = create<State>()(
@@ -220,6 +227,8 @@ export const useStore = create<State>()(
       meals: [],
       plan: null,
       shoppingChecked: {},
+      measurementLog: [],
+      weekPlan: null,
 
       setProfile: (patch) => set((s) => ({ profile: { ...s.profile, ...patch } })),
 
@@ -259,6 +268,8 @@ export const useStore = create<State>()(
             goal: plan.goal,
             startedAt: Date.now(),
             exercises: plan.exercises.map(toActive),
+            plannedMin: plan.estimatedMin,
+            notes: plan.budget?.notes,
           },
           restEndsAt: null,
         });
@@ -357,7 +368,9 @@ export const useStore = create<State>()(
         if (becomingDone) {
           const allDone = exercises.every((ex) => ex.sets.every((s) => s.done));
           if (!allDone) {
-            const seconds = exercise.unit === 'sec' ? 45 : restSeconds(exercise.mechanic, rir, active.goal);
+            // Le repos prévu (déjà ajusté au budget-temps) est modulé selon l'effort : échec = un peu plus, série facile = un peu moins.
+            const factor = rir <= 0 ? 1.3 : rir >= 3 ? 0.75 : 1;
+            const seconds = Math.max(20, Math.round((exercise.restSeconds * factor) / 5) * 5);
             get().startRest(seconds, exercise.name);
           } else get().stopRest();
         } else {
@@ -446,6 +459,26 @@ export const useStore = create<State>()(
       toggleShopping: (key) => set((s) => ({ shoppingChecked: { ...s.shoppingChecked, [key]: !s.shoppingChecked[key] } })),
 
       resetShopping: () => set({ shoppingChecked: {} }),
+
+      addMeasurement: (entry) =>
+        set((s) => ({
+          measurementLog: [...s.measurementLog.filter((m) => m.date !== entry.date), entry].sort((a, b) => a.date.localeCompare(b.date)),
+          profile: {
+            ...s.profile,
+            weightKg: entry.weightKg ?? s.profile.weightKg,
+            measurements: {
+              chestCm: entry.chestCm ?? s.profile.measurements.chestCm,
+              waistCm: entry.waistCm ?? s.profile.measurements.waistCm,
+              hipsCm: entry.hipsCm ?? s.profile.measurements.hipsCm,
+              armCm: entry.armCm ?? s.profile.measurements.armCm,
+              thighCm: entry.thighCm ?? s.profile.measurements.thighCm,
+            },
+          },
+        })),
+
+      removeMeasurement: (date) => set((s) => ({ measurementLog: s.measurementLog.filter((m) => m.date !== date) })),
+
+      setWeekPlan: (weekPlan) => set({ weekPlan }),
     }),
     {
       name: 'fitpulse-store-v1',
@@ -461,6 +494,8 @@ export const useStore = create<State>()(
         meals: s.meals,
         plan: s.plan,
         shoppingChecked: s.shoppingChecked,
+        measurementLog: s.measurementLog,
+        weekPlan: s.weekPlan,
       }),
       // Anciennes versions : "prefs" (v1) puis profil à 8 équipements (v2) deviennent le profil complet (historique conservé).
       migrate: (persisted, version) => {

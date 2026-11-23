@@ -4,6 +4,7 @@ import './globals.css';
 import BottomNav from '@/components/BottomNav';
 import AuthSync from '@/components/AuthSync';
 import OnboardingGate from '@/components/OnboardingGate';
+import RecoveryGuard from '@/components/RecoveryGuard';
 import SWRegister from '@/components/SWRegister';
 
 const display = Barlow_Condensed({
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <BottomNav />
         <OnboardingGate />
         <AuthSync />
+        <RecoveryGuard />
         <SWRegister />
       </body>
     </html>

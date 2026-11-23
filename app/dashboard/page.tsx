@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bot, Building2, Clock, Dumbbell, Flame, Home, Play, Trophy, Zap } from 'lucide-react';
+import { Activity, AlertTriangle, Bell, Bot, Building2, CalendarDays, Clock, Dumbbell, Flame, Home, Play, Ruler, Trophy, Zap } from 'lucide-react';
 import ExerciseDemo from '@/components/ExerciseDemo';
 import { dayKey, useHydrated, useStore } from '@/lib/store';
 import { useAuthEmail } from '@/lib/auth';
@@ -11,7 +11,9 @@ import { isSupabaseConfigured } from '@/lib/supabase';
 import { FOCUS_SHORT, suggestedFocus } from '@/lib/ai-engine';
 import DurationPicker from '@/components/DurationPicker';
 import { computeTargets } from '@/lib/nutrition';
-import { GOAL_LABEL, SPORT_LABEL, durationLabel } from '@/lib/profile';
+import { computeFatigue, fatigueWarnings, hoursLabel, LEVEL_META } from '@/lib/fatigue';
+import { daysSince, isReportTime } from '@/lib/report';
+import { GOAL_LABEL, MUSCLE_LABEL, SPORT_LABEL, durationLabel } from '@/lib/profile';
 
 const WEEKS = 18;
 const DAY_LABELS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -48,6 +50,8 @@ export default function DashboardPage() {
   const setPlace = useStore((s) => s.setPlace);
   const meals = useStore((s) => s.meals);
   const email = useAuthEmail();
+  const measurementLog = useStore((s) => s.measurementLog);
+  const fatigue = useMemo(() => computeFatigue(history), [history]);
 
   const stats = useMemo(() => {
     const volumeByDay = new Map<string, number>();
@@ -129,6 +133,56 @@ export default function DashboardPage() {
         )}
       </header>
 
+      {/* Rappels et raccourcis */}
+      {(() => {
+        const sunday = isReportTime(new Date());
+        const lastMeasure = measurementLog[measurementLog.length - 1]?.date;
+        const since = daysSince(lastMeasure);
+        const measureDue = since === null || since >= 30;
+        const hot = Object.values(fatigue)
+          .filter((f) => f.level === 'modere' || f.level === 'eleve')
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 3);
+        return (
+          <section className="space-y-2" aria-label="Rappels">
+            {sunday && (
+              <Link href="/week" className="flex items-center gap-3 rounded-2xl border border-royal bg-panel p-3 text-sm font-semibold">
+                <Bell size={16} className="shrink-0 text-royal-light" />
+                C&apos;est dimanche soir : ton bilan de la semaine est prêt.
+              </Link>
+            )}
+            {measureDue && (
+              <Link href="/analytics#mensurations" className="flex items-center gap-3 rounded-2xl border border-line bg-panel p-3 text-sm">
+                <Ruler size={16} className="shrink-0 text-royal-light" />
+                <span>
+                  <span className="font-bold">Rappel mensuel : </span>
+                  {since === null ? 'prends tes premières mesures.' : `mesures datant de ${since} jours.`}
+                </span>
+              </Link>
+            )}
+            {hot.length > 0 && (
+              <Link href="/recovery" className="flex items-center gap-3 rounded-2xl border border-line bg-panel p-3 text-sm">
+                <Activity size={16} className="shrink-0" style={{ color: LEVEL_META[hot[0].level].color }} />
+                <span>
+                  <span className="font-bold">Encore fatigués : </span>
+                  {hot.map((h) => MUSCLE_LABEL[h.muscle].toLowerCase()).join(', ')}
+                </span>
+              </Link>
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <Link href="/week" className="panel flex items-center gap-2 p-3 text-sm font-bold">
+                <CalendarDays size={16} className="text-royal-light" />
+                Ma semaine
+              </Link>
+              <Link href="/recovery" className="panel flex items-center gap-2 p-3 text-sm font-bold">
+                <Activity size={16} className="text-royal-light" />
+                Récupération
+              </Link>
+            </div>
+          </section>
+        );
+      })()}
+
       {/* Lieu */}
       <div role="group" aria-label="Lieu d'entraînement" className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-panel p-1">
         {(
@@ -208,6 +262,21 @@ export default function DashboardPage() {
               ))}
               {plan.exercises.length > 4 && <li className="pl-[68px] text-xs text-muted-ink">+ {plan.exercises.length - 4} autres exercices</li>}
             </ul>
+
+            {plan.budget && plan.budget.notes.length > 0 && <p className="mt-2 text-xs text-muted-ink">{plan.budget.notes.join(' ')}</p>}
+            {(() => {
+              const w = fatigueWarnings(plan.exercises.map((e) => e.muscle), fatigue);
+              if (w.length === 0) return null;
+              return (
+                <p role="status" className="mt-3 flex items-start gap-2 rounded-xl bg-white p-2.5 text-xs ring-1 ring-ember">
+                  <AlertTriangle size={15} className="mt-0.5 shrink-0 text-ember" />
+                  <span>
+                    <span className="font-bold">Risque de surcharge (indicatif) : </span>
+                    {w.map((x) => `${MUSCLE_LABEL[x.muscle].toLowerCase()} (prêt dans ${hoursLabel(x.hoursToFresh)})`).join(', ')}. Tu restes libre de t&apos;entraîner.
+                  </span>
+                </p>
+              );
+            })()}
 
             <details className="mt-4 rounded-xl bg-white ring-1 ring-line-cream">
               <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-sm font-bold">

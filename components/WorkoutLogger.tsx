@@ -12,23 +12,27 @@ import {
   Plus,
   RefreshCw,
   Scale,
+  Share2,
   Sparkles,
+  Sun,
   Timer,
   Trash2,
   Trophy,
   X,
 } from 'lucide-react';
 import ExerciseDemo from './ExerciseDemo';
+import PlateCalculator from './PlateCalculator';
+import ShareCardModal from './ShareCardModal';
+import { countdownTick, primeAudio, restOverAlert } from '@/lib/feedback';
+import { useWakeLock } from '@/lib/wakelock';
+import type { ShareData } from '@/lib/shareCard';
 import { buildSummary, FinishSummary, lastPerformance, recentSlugs, useHydrated, useStore } from '@/lib/store';
 import {
   alternativesFor,
-  BAR_PLATES,
-  DUMBBELL_PLATES,
   epley1RM,
   EXERCISE_BY_SLUG,
   GEAR_LABEL,
   GearType,
-  plateBreakdown,
   suggestNext,
   TECHNIQUE_HELP,
   TECHNIQUE_LABEL,
@@ -60,31 +64,6 @@ function Elapsed({ since }: { since: number }) {
 // Minuteur de repos (popup + alerte sonore / vibration)
 // ---------------------------------------------------------------------------
 
-function alertRestOver() {
-  try {
-    navigator.vibrate?.([200, 100, 200, 100, 300]);
-  } catch {
-    /* ignore */
-  }
-  try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
-    [0, 0.25, 0.5].forEach((t) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.frequency.value = 880;
-      gain.gain.value = 0.15;
-      osc.start(ctx.currentTime + t);
-      osc.stop(ctx.currentTime + t + 0.15);
-    });
-    setTimeout(() => ctx.close(), 1500);
-  } catch {
-    /* ignore */
-  }
-}
-
 function RestTimer() {
   const restEndsAt = useStore((s) => s.restEndsAt);
   const restTotal = useStore((s) => s.restTotal);
@@ -111,9 +90,18 @@ function RestTimer() {
     if (restEndsAt && remainingMs <= 0 && alertedFor.current !== restEndsAt) {
       alertedFor.current = restEndsAt;
       setFinished(true);
-      alertRestOver();
+      restOverAlert();
     }
   }, [restEndsAt, remainingMs]);
+
+  // Compte à rebours 3-2-1
+  const lastTick = useRef<number | null>(null);
+  useEffect(() => {
+    if (!restEndsAt || remaining > 3 || remaining <= 0) return;
+    if (lastTick.current === remaining) return;
+    lastTick.current = remaining;
+    countdownTick();
+  }, [restEndsAt, remaining]);
 
   if (!restEndsAt) return null;
 
@@ -173,133 +161,6 @@ function RestTimer() {
             {finished ? 'Go' : 'Passer'}
           </button>
         </div>
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Calculateur de plaques
-// ---------------------------------------------------------------------------
-
-const PLATE_COLOR: Record<number, string> = {
-  25: '#E11D48',
-  20: '#1A56DB',
-  15: '#F59E0B',
-  10: '#16A34A',
-  5: '#FFFFFF',
-  2.5: '#6B7280',
-  1.25: '#B6BFCB',
-  0.5: '#6C97F5',
-};
-
-function PlateVisual({ plates }: { plates: number[] }) {
-  return (
-    <>
-      {plates.map((p, i) => (
-        <div
-          key={`${p}-${i}`}
-          title={`${p} kg`}
-          className="rounded-[3px] border border-black/20"
-          style={{ height: 36 + p * 3.2, width: p >= 10 ? 14 : p >= 2.5 ? 10 : 7, background: PLATE_COLOR[p] ?? '#6B7280' }}
-        />
-      ))}
-    </>
-  );
-}
-
-function PlateCalculator({ initialWeight, gear, onClose }: { initialWeight: number; gear: GearType; onClose: () => void }) {
-  const isDumbbell = gear === 'halteres';
-  const [total, setTotal] = useState(initialWeight);
-  const [bar, setBar] = useState(isDumbbell ? 2.5 : 20);
-  const available = isDumbbell ? DUMBBELL_PLATES : BAR_PLATES;
-  const bars = isDumbbell
-    ? [
-        { v: 2.5, l: 'Poignée 2,5 kg' },
-        { v: 3.5, l: 'Poignée 3,5 kg' },
-        { v: 5, l: 'Poignée 5 kg' },
-      ]
-    : [
-        { v: 20, l: 'Barre 20 kg' },
-        { v: 15, l: 'Barre 15 kg' },
-        { v: 10, l: 'Barre EZ 10 kg' },
-      ];
-  const res = plateBreakdown(total, bar, available);
-
-  return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-3" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="Calculateur de plaques" className="card-cream w-full max-w-md p-4" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 font-display text-2xl font-bold uppercase">
-            <Scale size={20} className="text-royal" />
-            Calculateur de plaques
-          </h3>
-          <button onClick={onClose} aria-label="Fermer" className="rounded-full p-1.5 text-muted-ink">
-            <X size={20} />
-          </button>
-        </div>
-
-        <p className="mb-2 text-xs text-muted-ink">{isDumbbell ? 'Charge par haltère réglable (plaques de chaque côté).' : 'Charge totale sur la barre.'}</p>
-
-        <div className="mb-3 flex items-center gap-2">
-          <button className="btn-outline-cream !px-3" onClick={() => setTotal((t) => Math.max(0, Number((t - 2.5).toFixed(2))))} aria-label="Moins 2,5 kg">
-            <Minus size={16} />
-          </button>
-          <div className="relative flex-1">
-            <input
-              type="number"
-              inputMode="decimal"
-              step="0.5"
-              value={total}
-              onChange={(e) => setTotal(Number(e.target.value) || 0)}
-              className="w-full rounded-xl border border-line-cream bg-white px-3 py-3 text-center text-2xl font-extrabold tabular-nums text-ink focus:border-royal focus:outline-none focus:ring-2 focus:ring-royal/30"
-              aria-label="Charge totale en kilos"
-            />
-            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-ink">kg</span>
-          </div>
-          <button className="btn-outline-cream !px-3" onClick={() => setTotal((t) => Number((t + 2.5).toFixed(2)))} aria-label="Plus 2,5 kg">
-            <Plus size={16} />
-          </button>
-        </div>
-
-        <div className="mb-4 flex flex-wrap gap-2">
-          {bars.map((b) => (
-            <button
-              key={b.v}
-              onClick={() => setBar(b.v)}
-              aria-pressed={bar === b.v}
-              className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${bar === b.v ? 'border-royal bg-royal text-white' : 'border-line-cream bg-white text-ink'}`}
-            >
-              {b.l}
-            </button>
-          ))}
-        </div>
-
-        <div className="mb-3 flex h-36 items-center justify-center gap-0.5 overflow-hidden rounded-xl bg-ink px-2">
-          {res.valid ? (
-            <>
-              <PlateVisual plates={[...res.plates].reverse()} />
-              <div className="h-3 w-16 rounded bg-muted" />
-              <PlateVisual plates={res.plates} />
-            </>
-          ) : (
-            <p className="text-sm text-muted">La charge est inférieure au poids de la barre.</p>
-          )}
-        </div>
-
-        {res.valid && (
-          <div className="space-y-1 text-sm">
-            <p>
-              <span className="text-muted-ink">Par côté : </span>
-              <span className="font-bold">{res.plates.length > 0 ? res.plates.map((p) => fmt(p)).join(' + ') + ' kg' : 'aucune plaque'}</span>
-            </p>
-            {res.remainder > 0 && <p className="font-semibold text-ember">Charge exacte impossible avec ces plaques : il manque {fmt(res.remainder)} kg.</p>}
-          </div>
-        )}
-
-        <button onClick={onClose} className="btn-royal mt-4 w-full">
-          Fermer
-        </button>
       </div>
     </div>
   );
@@ -457,6 +318,20 @@ function SwapSheet({ ei, onClose }: { ei: number; onClose: () => void }) {
 
 function FinishModal({ summary, onConfirm, onClose }: { summary: FinishSummary; onConfirm: () => void; onClose: () => void }) {
   const { session, prs } = summary;
+  const [share, setShare] = useState<ShareData | null>(null);
+  const openShare = () =>
+    setShare({
+      kind: 'session',
+      title: session.name,
+      subtitle: new Date(session.date).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
+      hero: session.volume > 0 ? { label: 'Volume total déplacé', value: `${session.volume.toLocaleString('fr-FR')} kg` } : { label: 'Séries validées', value: String(session.sets) },
+      stats: [
+        { label: 'Durée (min)', value: String(session.durationMin) },
+        { label: 'Séries', value: String(session.sets) },
+        { label: 'Records', value: String(prs.length) },
+      ],
+      badges: prs.map((p) => `Record : ${p.name} · 1RM ${fmt(p.e1rm)} kg`),
+    });
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-3" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Fin de séance" className="card-cream w-full max-w-md overflow-hidden" onClick={(e) => e.stopPropagation()}>
@@ -504,6 +379,11 @@ function FinishModal({ summary, onConfirm, onClose }: { summary: FinishSummary; 
             )}
           </div>
 
+          <button onClick={openShare} className="btn-outline-cream mb-2 w-full">
+            <Share2 size={16} />
+            Carte à partager
+          </button>
+
           <div className="flex gap-2">
             <button onClick={onClose} className="btn-outline-cream flex-1">
               Continuer
@@ -514,6 +394,7 @@ function FinishModal({ summary, onConfirm, onClose }: { summary: FinishSummary; 
           </div>
         </div>
       </div>
+      <ShareCardModal data={share} onClose={() => setShare(null)} />
     </div>
   );
 }
@@ -542,10 +423,11 @@ export default function WorkoutLogger() {
   const planWorkout = useStore((s) => s.planWorkout);
   const startWorkout = useStore((s) => s.startWorkout);
 
-  const [plate, setPlate] = useState<{ weight: number; gear: GearType } | null>(null);
+  const [plate, setPlate] = useState<{ weights: number[]; gear: GearType } | null>(null);
   const [summary, setSummary] = useState<FinishSummary | null>(null);
   const [swapIndex, setSwapIndex] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const wake = useWakeLock(Boolean(active));
 
   if (!hydrated) return <div className="panel h-40 animate-pulse" aria-busy="true" />;
 
@@ -597,8 +479,14 @@ export default function WorkoutLogger() {
           <div className="min-w-0">
             <h1 className="truncate font-display text-2xl font-bold uppercase leading-tight">{active.name}</h1>
             <p className="text-xs text-muted">
-              <Elapsed since={active.startedAt} /> · {doneSets}/{totalSets} séries de travail
+              <Elapsed since={active.startedAt} /> · {doneSets}/{totalSets} séries de travail{active.plannedMin ? ` · prévu ${active.plannedMin} min` : ''}
             </p>
+            {wake === 'actif' && (
+              <p className="mt-0.5 flex items-center gap-1 text-[11px] text-royal-light">
+                <Sun size={11} />
+                Écran maintenu allumé
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button onClick={onCancel} className="rounded-full p-2 text-muted" aria-label="Abandonner la séance">
@@ -613,6 +501,9 @@ export default function WorkoutLogger() {
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
           <div className="h-full rounded-full bg-royal transition-all" style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} />
         </div>
+        {active.notes && active.notes.length > 0 && (
+          <p className="mt-2 text-xs text-muted">{active.notes.join(' ')}</p>
+        )}
         {error && (
           <p role="alert" className="mt-2 text-sm font-semibold text-ember">
             {error}
@@ -662,7 +553,7 @@ export default function WorkoutLogger() {
                     )}
                     {canPlate && hasLoad && (
                       <button
-                        onClick={() => setPlate({ weight: ex.sets.find((s) => !s.done)?.weight ?? ex.sets[0]?.weight ?? 0, gear: ex.gear })}
+                        onClick={() => setPlate({ weights: ex.sets.map((s) => s.weight), gear: ex.gear })}
                         className="btn-outline-cream !px-2.5 !py-2 text-xs"
                         aria-label={`Calculateur de plaques pour ${ex.name}`}
                       >
@@ -743,7 +634,10 @@ export default function WorkoutLogger() {
                           />
                           <span className="text-center text-xs text-muted-ink">—</span>
                           <button
-                            onClick={() => toggleWarmup(ei, wi)}
+                            onClick={() => {
+                              primeAudio();
+                              toggleWarmup(ei, wi);
+                            }}
                             aria-pressed={w.done}
                             aria-label={w.done ? `Échauffement ${wi + 1} validé` : `Valider l'échauffement ${wi + 1}`}
                             className={`flex h-9 w-9 items-center justify-center rounded-lg border transition active:scale-90 ${
@@ -826,7 +720,10 @@ export default function WorkoutLogger() {
                           <option value="4">4+</option>
                         </select>
                         <button
-                          onClick={() => toggleSet(ei, si)}
+                          onClick={() => {
+                            primeAudio();
+                            toggleSet(ei, si);
+                          }}
                           aria-pressed={s.done}
                           aria-label={s.done ? `Série ${si + 1} validée` : `Valider la série ${si + 1}`}
                           className={`flex h-10 w-10 items-center justify-center rounded-lg border transition active:scale-90 ${
@@ -867,7 +764,7 @@ export default function WorkoutLogger() {
       </div>
 
       <RestTimer />
-      {plate && <PlateCalculator initialWeight={plate.weight} gear={plate.gear} onClose={() => setPlate(null)} />}
+      {plate && <PlateCalculator weights={plate.weights} gear={plate.gear} onClose={() => setPlate(null)} />}
       {swapIndex !== null && <SwapSheet ei={swapIndex} onClose={() => setSwapIndex(null)} />}
       {summary && <FinishModal summary={summary} onConfirm={onConfirmFinish} onClose={() => setSummary(null)} />}
     </div>
