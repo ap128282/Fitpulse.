@@ -5,7 +5,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { availableExercises, FOCUS_LABEL } from './ai-engine';
 import { EQUIPMENT_BY_ID, ownedIds, weightsFor } from './equipment';
-import { GEAR_LABEL } from './exercises';
+import { DIFFICULTY_LABEL, GEAR_LABEL, WORKTYPE_LABEL, workTypeOf } from './exercises';
 import {
   ALLERGY_LABEL,
   AREA_LABEL,
@@ -93,11 +93,13 @@ function equipmentSummary(profile: UserProfile): string {
 function buildCoachPrompt(profile: UserProfile, recentSlugs: string[]): string {
   const catalog = availableExercises(profile)
     .map((e) => {
-      const tags = [e.technique, e.unit === 'sec' ? 'durée en secondes' : '', e.tempo ? `tempo ${e.tempo}` : ''].filter(Boolean).join(' ');
-      return `${e.slug} | ${e.name} | ${MUSCLE_LABEL[e.muscle]} | ${GEAR_LABEL[e.gear]} | ${e.mechanic}${tags ? ` | ${tags}` : ''}`;
+      const extra = [e.unit === 'sec' ? 'durée en secondes' : '', e.tempo ? `tempo ${e.tempo}` : ''].filter(Boolean).join(', ');
+      const sec = e.secondary.length > 0 ? ` (+${e.secondary.map((m) => MUSCLE_LABEL[m]).join(', ')})` : '';
+      return `${e.slug} | ${e.name} | ${MUSCLE_LABEL[e.muscle]}${sec} | ${GEAR_LABEL[e.gear]} | ${WORKTYPE_LABEL[workTypeOf(e)]} | ${DIFFICULTY_LABEL[e.difficulty]}${extra ? ` | ${extra}` : ''}`;
     })
     .join('\n');
 
+  // Le prompt contient le catalogue réalisable avec le matériel coché (voir « Exercices autorisés »).
   const home = profile.place === 'maison';
   const dumbbells = weightsFor(profile, 'dumbbell');
   const kettlebells = weightsFor(profile, 'kettlebell');
@@ -143,6 +145,7 @@ function buildCoachPrompt(profile: UserProfile, recentSlugs: string[]): string {
     '',
     '## Règles de génération de séance',
     '- Utilise UNIQUEMENT des exercices de la liste ci-dessous, avec leur "slug" exact. N\'en invente jamais. La liste ne contient que des exercices réalisables avec le matériel du lieu : n\'en propose jamais d\'autres.',
+    '- Exploite la DIVERSITÉ du catalogue : varie les angles, le matériel et les types de travail (force, isolation, excentrique, isométrique, proprioception) d\'une séance à l\'autre. Respecte le niveau : pas d\'exercice « Avancé » pour un débutant. Un exercice absent de la liste n\'est pas faisable avec le matériel coché : ne le propose jamais.',
     '- Budget-temps : la durée demandée englobe l\'échauffement, les séries ET les repos. Si le temps est court, réduis le nombre de séries, d\'exercices et les repos (sans jamais sacrifier la sécurité) : l\'application vérifie et compresse au besoin.',
     '- Double moteur : sans demande précise, environ 65 % du volume va aux muscles prioritaires et aux besoins du sport, environ 35 % à l\'équilibre global. Une demande explicite de l\'utilisateur (ex : « séance bras de 40 min ») passe toujours avant, sans perdre de vue son profil.',
     '- Une indication entre parenthèses peut lister des muscles encore fatigués (indicatif, calculé sur 72 h) : préviens brièvement du risque de surcharge et propose une variante plus légère ou un autre groupe, mais fais TOUJOURS la séance demandée : l\'utilisateur reste libre.',
@@ -159,15 +162,16 @@ function buildCoachPrompt(profile: UserProfile, recentSlugs: string[]): string {
     '- Tu n\'es pas médecin ni diététicien. En cas de douleur persistante, blessure, malaise, pathologie, grossesse ou trouble du comportement alimentaire, recommande de consulter un professionnel de santé et ne propose pas de séance intense.',
     '- Si l\'utilisateur a moins de 18 ans : jamais de déficit calorique, jamais de charges maximales ni de supplément ; privilégie la technique et la progression douce.',
     '- Ne donne jamais de régime extrême, de conseil sur le dopage ou sur des produits dangereux.',
-    '- Réponds brièvement (6 phrases maximum) dans "reply". Ne propose une séance ("workout") que si l\'utilisateur en demande une ou la souhaite clairement ; sinon "workout" vaut null.',
+    '- Réponds de façon approfondie, pédagogique et analytique dans "reply" (8 à 14 phrases en paragraphes courts, sans listes interminables) : explique le POURQUOI de chaque conseil (mécanisme physiologique simple : tension mécanique, fatigue, récupération, adaptation des tendons...), relie-le au sport pratiqué, à l\'objectif et à la fatigue actuelle, puis termine par 2 à 3 conseils techniques concrets et actionnables (placement, tempo, respiration, erreurs fréquentes). Pour une simple salutation ou une question fermée, reste bref.',
+    '- Quand tu proposes une séance ("workout") : "rationale" (4 à 6 phrases) explique l\'ordre des exercices, la répartition du volume, le choix des fourchettes de répétitions, le lien avec le sport pratiqué et la prise en compte de la fatigue ; chaque exercice a un "why" (justification physiologique, 25 mots maximum) et une "note" technique concrète. Ne propose une séance que si l\'utilisateur en demande une ou la souhaite clairement ; sinon "workout" vaut null.',
     '',
-    '## Exercices autorisés (slug | nom | muscle | matériel | type | technique)',
+    '## Exercices autorisés (slug | nom | muscle principal (+ secondaires) | charge | type de travail | difficulté)',
     catalog,
     '',
     `## Exercices des dernières séances à éviter de répéter : ${recentSlugs.slice(0, 20).join(', ') || 'aucun'}`,
     '',
     '## Format de sortie : uniquement du JSON valide, sans texte autour',
-    '{"reply": string, "workout": null | {"name": string, "focus": "push"|"pull"|"legs"|"upper"|"lower"|"full", "exercises": [{"slug": string, "sets": number, "repMin": number, "repMax": number, "restSeconds": number, "tempo": string, "note": string}]}}',
+    '{"reply": string, "workout": null | {"name": string, "focus": "push"|"pull"|"legs"|"upper"|"lower"|"full", "rationale": string, "exercises": [{"slug": string, "sets": number, "repMin": number, "repMax": number, "restSeconds": number, "tempo": string, "note": string, "why": string}]}}',
     '"note" est un conseil d\'exécution ou d\'intensité de 14 mots maximum (par exemple le RIR visé). "tempo" est facultatif (par exemple "4-0-1").',
   ].join('\n');
 }
@@ -192,7 +196,7 @@ async function generateJson(systemInstruction: string, contents: Content[]): Pro
       const response = await ai.models.generateContent({
         model,
         contents,
-        config: { systemInstruction, responseMimeType: 'application/json', temperature: 0.7, maxOutputTokens: 4096 },
+        config: { systemInstruction, responseMimeType: 'application/json', temperature: 0.7, maxOutputTokens: 7000 },
       });
       const text = response.text ?? '';
       if (text.trim()) return { text, model };
@@ -234,7 +238,7 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
 
 function sanitizeChat(raw: unknown, allowed: Set<string>): { reply: string; plan: AIPlan | null } | null {
   if (!isObj(raw)) return null;
-  const reply = typeof raw.reply === 'string' ? raw.reply.trim().slice(0, 1800) : '';
+  const reply = typeof raw.reply === 'string' ? raw.reply.trim().slice(0, 3600) : '';
 
   let plan: AIPlan | null = null;
   const w = raw.workout;
@@ -253,13 +257,15 @@ function sanitizeChat(raw: unknown, allowed: Set<string>): { reply: string; plan
         repMax: clamp(Math.round(toNum(item.repMax, repMin + 4)), repMin, 180),
         restSeconds: item.restSeconds === undefined ? undefined : clamp(Math.round(toNum(item.restSeconds, 90)), 20, 300),
         tempo: typeof item.tempo === 'string' && /^[0-9x]-[0-9x]-[0-9x]$/.test(item.tempo) ? item.tempo : undefined,
-        note: typeof item.note === 'string' ? item.note.slice(0, 140) : undefined,
+        note: typeof item.note === 'string' ? item.note.slice(0, 160) : undefined,
+        why: typeof item.why === 'string' ? item.why.slice(0, 260) : undefined,
       });
     }
     if (exercises.length >= 2) {
       plan = {
         name: typeof w.name === 'string' ? w.name.slice(0, 60) : 'Séance FitPulse',
         focus: FOCUSES.includes(w.focus as Focus) ? (w.focus as Focus) : 'full',
+        rationale: typeof w.rationale === 'string' ? w.rationale.slice(0, 900) : undefined,
         exercises: exercises.slice(0, 12),
       };
     }
@@ -386,4 +392,61 @@ export async function askNutrition(input: NutritionInput): Promise<{ items: Food
     });
   }
   return { items, note: typeof raw.note === 'string' ? raw.note.slice(0, 300) : '' };
+}
+
+// ---------------------------------------------------------------------------
+// Bilan : analyse approfondie des 7 derniers jours (ou d'une semaine)
+// ---------------------------------------------------------------------------
+
+export interface ReportInput {
+  profile: UserProfile;
+  rangeLabel: string;
+  days: number;
+  sessions: number;
+  target: number;
+  volume: number;
+  prevVolume: number;
+  prs: number;
+  minutes: number;
+  sets: number;
+  streakWeeks: number;
+  muscles: { muscle: string; sets: number }[];
+  balance: { label: string; share: number; ideal: number }[];
+  balanceScore: number;
+  /** Muscles encore fatigués (indicatif). */
+  fatigue: string[];
+}
+
+export async function askReport(input: ReportInput): Promise<import('./types').ReportAnalysis> {
+  const p = input.profile;
+  const delta = input.prevVolume > 0 ? Math.round(((input.volume - input.prevVolume) / input.prevVolume) * 100) : null;
+  const system = [
+    'Tu es FitPulse Coach, expert en entraînement. Tu rédiges le bilan de la période pour l\'utilisateur, en français, uniquement en JSON.',
+    STYLE_PROMPT[p.coachingStyle],
+    '',
+    "## Profil",
+    `Niveau ${LEVEL_LABEL[p.level]} ; objectif ${GOAL_LABEL[p.goal]} ; sport ${SPORT_LABEL[p.sport]}${p.sportGoal ? ` (${p.sportGoal})` : ''} ; ${p.sessionsPerWeek} séances par semaine ; muscles prioritaires : ${p.priorityMuscles.map((m) => MUSCLE_LABEL[m]).join(', ') || 'aucun'} ; zones sensibles : ${p.sensitiveAreas.map((a) => AREA_LABEL[a]).join(', ') || 'aucune'}.`,
+    '',
+    `## Données (${input.rangeLabel})`,
+    `- Séances : ${input.sessions} sur ${input.target} prévues ; ${input.sets} séries ; ${input.minutes} minutes`,
+    `- Volume total : ${input.volume} kg${delta === null ? '' : ` (${delta >= 0 ? '+' : ''}${delta} % par rapport à la période précédente : ${input.prevVolume} kg)`}`,
+    `- Records battus : ${input.prs} ; semaines d'affilée : ${input.streakWeeks}`,
+    `- Séries par muscle : ${input.muscles.map((m) => `${m.muscle} ${m.sets}`).join(', ') || 'aucune'}`,
+    `- Équilibre (part des séries / idéal) : ${input.balance.map((b) => `${b.label} ${b.share} % / ~${b.ideal} %`).join(' ; ')} ; score ${input.balanceScore}/100`,
+    `- Muscles encore fatigués (indicatif) : ${input.fatigue.join(', ') || 'aucun'}`,
+    '',
+    '## Consignes',
+    '- "analysis" : 8 à 12 phrases pédagogiques et analytiques. Interprète les chiffres (fréquence, tendance du volume, équilibre poussée / tirage / jambes), explique le pourquoi physiologique, relie-le au sport pratiqué (par exemple excentrique et gainage pour un traileur), à l\'objectif et à la fatigue.',
+    '- "highlights" : 3 points forts maximum, chacun en une phrase courte.',
+    '- "advice" : 3 conseils concrets pour la prochaine semaine (exercice, volume, repos, technique), chacun actionnable.',
+    '- Sois honnête : si la période est vide ou faible, dis-le sans culpabiliser et propose un plan réaliste. Tu n\'es pas médecin : en cas de douleur, recommande un professionnel de santé.',
+    '',
+    'Format : {"analysis": string, "highlights": string[], "advice": string[]}',
+  ].join('\n');
+
+  const { text } = await generateJson(system, [{ role: 'user', parts: [{ text: 'Rédige le bilan.' }] }]);
+  const raw = parseJson(text);
+  if (!isObj(raw) || typeof raw.analysis !== 'string') throw new Error('Réponse JSON invalide');
+  const list = (v: unknown, max: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 300)).slice(0, max) : []);
+  return { analysis: raw.analysis.trim().slice(0, 3600), highlights: list(raw.highlights, 3), advice: list(raw.advice, 3) };
 }

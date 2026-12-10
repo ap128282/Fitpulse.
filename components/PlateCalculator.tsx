@@ -71,10 +71,9 @@ export default function PlateCalculator({ weights, gear, onClose }: Props) {
         { v: 5, l: 'Poignée 5 kg' },
       ]
     : [
-        { v: 20, l: 'Olympique 20 kg' },
-        { v: 15, l: 'Barre 15 kg' },
-        { v: 10, l: 'EZ 10 kg' },
-        { v: 7, l: 'Courte 7 kg' },
+        { v: 20, l: '20 kg' },
+        { v: 15, l: '15 kg' },
+        { v: 10, l: '10 kg' },
       ];
 
   const res = plateBreakdown(total, bar, available);
@@ -84,9 +83,9 @@ export default function PlateCalculator({ weights, gear, onClose }: Props) {
   const upper = lower !== null ? Number((lower + step).toFixed(2)) : null;
 
   const commitBar = (v: number) => {
-    const clamped = Math.min(40, Math.max(0, Math.round(v * 2) / 2));
+    const clamped = Math.min(60, Math.max(0, Math.round(v * 100) / 100));
     setBar(clamped);
-    setBarText(String(clamped));
+    setBarText(String(clamped).replace('.', ','));
     setSaved(false);
   };
 
@@ -149,39 +148,43 @@ export default function PlateCalculator({ weights, gear, onClose }: Props) {
           </button>
         </div>
 
-        <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted-ink">{isDumbbell ? 'Poignée de l\'haltère' : 'Ma barre'}</p>
-        <div className="mb-2 flex flex-wrap gap-2">
+        <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-muted-ink">{isDumbbell ? "Poignée de l'haltère" : 'Poids de ma barre'}</p>
+        <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Poids de barre rapides">
           {barPresets.map((b) => (
             <button
               key={b.v}
+              type="button"
               onClick={() => commitBar(b.v)}
               aria-pressed={bar === b.v}
-              className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${bar === b.v ? 'border-royal bg-royal text-white' : 'border-line-cream bg-white text-ink'}`}
+              className={`rounded-full border px-3.5 py-1.5 text-sm font-bold tabular-nums ${bar === b.v ? 'border-royal bg-royal text-white' : 'border-line-cream bg-white text-ink'}`}
             >
               {b.l}
             </button>
           ))}
         </div>
-        <div className="mb-3 flex items-center gap-2">
-          <label className="flex flex-1 items-center gap-2 text-sm">
-            <span className="text-muted-ink">Autre poids</span>
+        <div className="mb-3 rounded-xl bg-white p-3 ring-1 ring-line-cream">
+          <label className="flex items-center gap-2 text-sm">
+            <span className="flex-1 font-semibold">Poids libre</span>
             <input
+              type="text"
               inputMode="decimal"
               value={barText}
               onChange={(e) => {
                 const t = e.target.value.replace(',', '.');
-                setBarText(t);
+                setBarText(e.target.value);
                 const n = parseFloat(t);
-                if (Number.isFinite(n) && n >= 0 && n <= 40) {
-                  setBar(Math.round(n * 2) / 2);
+                if (Number.isFinite(n) && n >= 0 && n <= 60) {
+                  setBar(Math.round(n * 100) / 100);
                   setSaved(false);
                 }
               }}
-              className="field-cream !w-20"
-              aria-label="Poids exact de la barre en kilos"
+              placeholder="ex : 7,5"
+              className="field-cream !w-24"
+              aria-label="Poids de barre libre en kilos (par exemple 7,5 ou 12)"
             />
             <span className="text-muted-ink">kg</span>
           </label>
+          <p className="mt-1.5 text-xs text-muted-ink">Tape n&apos;importe quel poids (7,5 · 12 · 18…) : les disques sont recalculés tout de suite.</p>
           {!isDumbbell && (
             <button
               type="button"
@@ -189,10 +192,10 @@ export default function PlateCalculator({ weights, gear, onClose }: Props) {
                 setProfile({ barKg: bar });
                 setSaved(true);
               }}
-              className="btn-outline-cream !px-3 !py-2 text-xs"
+              className="btn-outline-cream mt-2 w-full !py-2 text-xs"
             >
               {saved ? <Check size={14} /> : null}
-              {saved ? 'Enregistré' : 'Garder comme ma barre'}
+              {saved ? 'Enregistrée comme ma barre' : 'Garder comme ma barre'}
             </button>
           )}
         </div>

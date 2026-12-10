@@ -286,6 +286,6 @@ export function sanitizeProfile(raw: unknown): UserProfile {
     diet: pick<Diet>(raw.diet, ['omnivore', 'vegetarien', 'pescetarien', 'vegan'], d.diet),
     allergies: subset<Allergy>(raw.allergies, ALL_ALLERGIES),
     calorieTarget: optNum(raw.calorieTarget, 1200, 5000),
-    barKg: Math.round(num(raw.barKg, 5, 30, 20) * 2) / 2,
+    barKg: Math.round(num(raw.barKg, 0, 60, 20) * 10) / 10,
   };
 }

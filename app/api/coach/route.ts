@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { askCoach, askSwap, isGeminiConfigured } from '@/lib/gemini';
+import { askCoach, askReport, askSwap, isGeminiConfigured } from '@/lib/gemini';
 import { alternativesFor } from '@/lib/ai-engine';
 import { EXERCISE_BY_SLUG } from '@/lib/exercises';
 import { sanitizeProfile } from '@/lib/profile';
@@ -67,6 +67,51 @@ export async function POST(req: Request) {
       console.error('Gemini (alternatives) :', err instanceof Error ? err.message : err);
       const res: SwapResponse = { suggestions: [], source: 'local' };
       return NextResponse.json(res);
+    }
+  }
+
+  // --- Bilan : analyse approfondie ---------------------------------------------------------------
+  if (body.mode === 'report') {
+    if (!isGeminiConfigured()) return NextResponse.json({ analysis: null, source: 'local' });
+    const r = (typeof body.report === 'object' && body.report !== null ? body.report : {}) as Record<string, unknown>;
+    const n = (v: unknown, max = 1_000_000) => {
+      const x = typeof v === 'number' ? v : parseFloat(String(v));
+      return Number.isFinite(x) ? Math.min(max, Math.max(0, Math.round(x))) : 0;
+    };
+    const muscles = Array.isArray(r.muscles)
+      ? r.muscles.slice(0, 10).map((m) => {
+          const o = (m ?? {}) as Record<string, unknown>;
+          return { muscle: String(o.muscle ?? '').slice(0, 20), sets: n(o.sets, 500) };
+        })
+      : [];
+    const balance = Array.isArray(r.balance)
+      ? r.balance.slice(0, 4).map((b) => {
+          const o = (b ?? {}) as Record<string, unknown>;
+          return { label: String(o.label ?? '').slice(0, 60), share: n(o.share, 100), ideal: n(o.ideal, 100) };
+        })
+      : [];
+    try {
+      const analysis = await askReport({
+        profile,
+        rangeLabel: String(r.rangeLabel ?? '').slice(0, 80),
+        days: n(r.days, 31),
+        sessions: n(r.sessions, 100),
+        target: n(r.target, 100),
+        volume: n(r.volume),
+        prevVolume: n(r.prevVolume),
+        prs: n(r.prs, 500),
+        minutes: n(r.minutes, 20000),
+        sets: n(r.sets, 5000),
+        streakWeeks: n(r.streakWeeks, 520),
+        muscles,
+        balance,
+        balanceScore: n(r.balanceScore, 100),
+        fatigue: strings(body.fatigue, 10).map((f) => f.slice(0, 30)),
+      });
+      return NextResponse.json({ analysis, source: 'gemini' });
+    } catch (err) {
+      console.error('Gemini (bilan) :', err instanceof Error ? err.message : err);
+      return NextResponse.json({ analysis: null, source: 'local' });
     }
   }
 

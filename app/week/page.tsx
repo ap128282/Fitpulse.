@@ -1,18 +1,18 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, CalendarDays, Check, Play, RefreshCw, Share2, Timer, Trophy } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Check, Play, RefreshCw, Share2, Sparkles, Timer, Trophy } from 'lucide-react';
 import ExerciseDemo from '@/components/ExerciseDemo';
 import ShareCardModal from '@/components/ShareCardModal';
 import { useHydrated, useStore } from '@/lib/store';
 import { buildWeekPlan, sportMuscles } from '@/lib/ai-engine';
 import { computeFatigue, fatigueWarnings, hoursLabel } from '@/lib/fatigue';
-import { isReportTime, weekReport } from '@/lib/report';
+import { balanceHints, isReportTime, localAnalysis, rollingReport, weekReport } from '@/lib/report';
 import { DAY_LABELS, MUSCLE_LABEL, SPORT_LABEL } from '@/lib/profile';
 import type { ShareData } from '@/lib/shareCard';
-import type { TimeBudget } from '@/lib/types';
+import type { ReportAnalysis, TimeBudget } from '@/lib/types';
 
 const DAY_FULL = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const min = (sec: number) => `${Math.max(1, Math.round(sec / 60))} min`;
@@ -51,11 +51,23 @@ export default function WeekPage() {
   const setWeekPlan = useStore((s) => s.setWeekPlan);
   const startWorkout = useStore((s) => s.startWorkout);
 
-  const [offset, setOffset] = useState(0);
+  const [view, setView] = useState<'w0' | 'w1' | '7j'>('w0');
   const [share, setShare] = useState<ShareData | null>(null);
+  const [analysis, setAnalysis] = useState<{ data: ReportAnalysis; source: 'gemini' | 'local' } | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('view') === '7j') setView('7j');
+  }, []);
+
+  // Une nouvelle période efface l'analyse précédente.
+  useEffect(() => setAnalysis(null), [view]);
 
   const fatigue = useMemo(() => computeFatigue(history), [history]);
-  const report = useMemo(() => weekReport(history, profile.sessionsPerWeek, new Date(), offset), [history, profile.sessionsPerWeek, offset]);
+  const report = useMemo(
+    () => (view === '7j' ? rollingReport(history, profile.sessionsPerWeek) : weekReport(history, profile.sessionsPerWeek, new Date(), view === 'w1' ? 1 : 0)),
+    [history, profile.sessionsPerWeek, view]
+  );
 
   if (!hydrated) return <div className="panel h-40 animate-pulse" aria-busy="true" />;
 
@@ -68,8 +80,46 @@ export default function WeekPage() {
   );
   const sunday = isReportTime(now);
   const maxSets = Math.max(1, ...report.muscles.map((m) => m.sets));
-  const [y, m, d] = report.weekStart.split('-').map(Number);
-  const weekLabel = new Date(y, m - 1, d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const hints = balanceHints(report.balance);
+
+  const analyze = async () => {
+    setAnalyzing(true);
+    const fallback = localAnalysis(report, profile);
+    const tired = Object.values(fatigue)
+      .filter((f) => f.level === 'modere' || f.level === 'eleve')
+      .map((f) => MUSCLE_LABEL[f.muscle].toLowerCase());
+    try {
+      const res = await fetch('/api/coach', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'report',
+          profile,
+          fatigue: tired,
+          report: {
+            rangeLabel: report.rangeLabel,
+            days: report.days,
+            sessions: report.sessions,
+            target: report.target,
+            volume: report.volume,
+            prevVolume: report.prevVolume,
+            prs: report.prs,
+            minutes: report.minutes,
+            sets: report.sets,
+            streakWeeks: report.streakWeeks,
+            muscles: report.muscles.slice(0, 10),
+            balance: report.balance.map((g) => ({ label: g.label, share: g.share, ideal: g.ideal })),
+            balanceScore: report.balanceScore,
+          },
+        }),
+      });
+      const data = res.ok ? ((await res.json()) as { analysis: ReportAnalysis | null; source: 'gemini' | 'local' }) : null;
+      setAnalysis(data?.analysis ? { data: data.analysis, source: 'gemini' } : { data: fallback, source: 'local' });
+    } catch {
+      setAnalysis({ data: fallback, source: 'local' });
+    }
+    setAnalyzing(false);
+  };
 
   const openShare = () => {
     const badges: string[] = [];
@@ -78,7 +128,7 @@ export default function WeekPage() {
     if (report.muscles[0]) badges.push(`Muscle le plus travaillé : ${MUSCLE_LABEL[report.muscles[0].muscle]}`);
     setShare({
       kind: 'week',
-      title: `Semaine du ${weekLabel}`,
+      title: view === '7j' ? '7 derniers jours' : `Semaine ${report.rangeLabel}`,
       subtitle: `${report.sessions} séance${report.sessions > 1 ? 's' : ''} · ${report.sets} séries`,
       hero: report.volume > 0 ? { label: 'Volume total déplacé', value: `${report.volume.toLocaleString('fr-FR')} kg` } : { label: 'Séries validées', value: String(report.sets) },
       stats: [
@@ -100,17 +150,26 @@ export default function WeekPage() {
 
       {/* ------------------------------ Bilan ------------------------------ */}
       <section aria-label="Bilan hebdomadaire" className="space-y-3">
-        {sunday && offset === 0 && (
+        {sunday && view === 'w0' && (
           <p role="status" className="rounded-2xl border border-royal bg-panel p-3 text-sm font-semibold">
             C&apos;est dimanche soir : voici le bilan de ta semaine.
           </p>
         )}
-        <div className="flex gap-1 rounded-2xl border border-line bg-panel p-1" role="group" aria-label="Semaine affichée">
-          {[
-            { v: 0, l: 'Cette semaine' },
-            { v: 1, l: 'Semaine dernière' },
-          ].map((o) => (
-            <button key={o.v} type="button" aria-pressed={offset === o.v} onClick={() => setOffset(o.v)} className={`flex-1 rounded-xl py-2 text-sm font-bold ${offset === o.v ? 'bg-royal text-white' : 'text-muted'}`}>
+        {view !== '7j' && (
+          <button type="button" onClick={() => setView('7j')} className="btn-royal w-full">
+            <CalendarDays size={16} />
+            Bilan des 7 derniers jours
+          </button>
+        )}
+        <div className="flex gap-1 rounded-2xl border border-line bg-panel p-1" role="group" aria-label="Période affichée">
+          {(
+            [
+              { v: 'w0', l: 'Cette semaine' },
+              { v: 'w1', l: 'Semaine dernière' },
+              { v: '7j', l: '7 derniers jours' },
+            ] as const
+          ).map((o) => (
+            <button key={o.v} type="button" aria-pressed={view === o.v} onClick={() => setView(o.v)} className={`flex-1 rounded-xl px-1 py-2 text-xs font-bold ${view === o.v ? 'bg-royal text-white' : 'text-muted'}`}>
               {o.l}
             </button>
           ))}
@@ -119,7 +178,7 @@ export default function WeekPage() {
         <div className="card-cream overflow-hidden">
           <div className="tricolor h-1.5" />
           <div className="p-4">
-            <p className="text-xs font-bold uppercase tracking-widest text-royal">Semaine du {weekLabel}</p>
+            <p className="text-xs font-bold uppercase tracking-widest text-royal">{view === '7j' ? report.rangeLabel : `Semaine ${report.rangeLabel}`}</p>
             <p className="font-display text-6xl font-extrabold leading-none tabular-nums">
               {report.volume.toLocaleString('fr-FR')} <span className="text-2xl text-muted-ink">kg</span>
             </p>
@@ -164,13 +223,71 @@ export default function WeekPage() {
               </div>
             )}
 
-            {report.sessions === 0 && <p className="mt-3 text-sm text-muted-ink">Aucune séance enregistrée sur cette semaine.</p>}
-            {report.streakWeeks > 1 && offset === 0 && <p className="mt-3 text-sm font-semibold text-royal">{report.streakWeeks} semaines d&apos;affilée : bravo pour la régularité.</p>}
+            {report.sessions > 0 && (
+              <div className="mt-4">
+                <p className="mb-1.5 flex items-baseline justify-between text-xs font-bold uppercase tracking-wide text-muted-ink">
+                  <span>Équilibre musculaire</span>
+                  <span className="tabular-nums normal-case text-ink">{report.balanceScore}/100</span>
+                </p>
+                <ul className="space-y-2">
+                  {report.balance.map((g) => (
+                    <li key={g.key}>
+                      <div className="flex justify-between text-xs">
+                        <span className="font-semibold">{g.label}</span>
+                        <span className="tabular-nums text-muted-ink">
+                          {g.share} % <span className="opacity-70">(idéal ~{g.ideal} %)</span>
+                        </span>
+                      </div>
+                      <div className="relative mt-1 h-2 rounded-full bg-white ring-1 ring-line-cream">
+                        <span className="block h-full rounded-full bg-royal" style={{ width: `${Math.min(100, g.share)}%` }} />
+                        <span className="absolute -top-0.5 h-3 w-0.5 bg-ember" style={{ left: `${g.ideal}%` }} aria-hidden="true" />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {hints.length > 0 && (
+                  <ul className="mt-2 space-y-1 text-xs text-muted-ink">
+                    {hints.map((h) => (
+                      <li key={h}>• {h}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {report.sessions === 0 && <p className="mt-3 text-sm text-muted-ink">Aucune séance enregistrée sur cette période.</p>}
+            {report.streakWeeks > 1 && view !== 'w1' && <p className="mt-3 text-sm font-semibold text-royal">{report.streakWeeks} semaines d&apos;affilée : bravo pour la régularité.</p>}
 
             <button type="button" onClick={openShare} disabled={report.sessions === 0} className="btn-royal mt-4 w-full disabled:opacity-40">
               <Share2 size={16} />
               Créer la carte à partager
             </button>
+            <button type="button" onClick={analyze} disabled={analyzing} className="btn-outline-cream mt-2 w-full disabled:opacity-40">
+              <Sparkles size={16} className="text-royal" />
+              {analyzing ? 'Le coach analyse…' : "Analyse détaillée du coach"}
+            </button>
+            {analysis && (
+              <div className="mt-3 rounded-xl bg-white p-3 ring-1 ring-line-cream" aria-live="polite">
+                <p className="mb-1 text-xs font-bold uppercase tracking-wide text-royal">{analysis.source === 'gemini' ? 'Analyse du coach IA' : 'Analyse automatique (coach IA indisponible)'}</p>
+                <p className="whitespace-pre-wrap text-sm">{analysis.data.analysis}</p>
+                {analysis.data.highlights.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {analysis.data.highlights.map((h) => (
+                      <span key={h} className="rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-white">
+                        {h}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {analysis.data.advice.length > 0 && (
+                  <ul className="mt-2 space-y-1 text-sm">
+                    {analysis.data.advice.map((a) => (
+                      <li key={a}>→ {a}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </section>

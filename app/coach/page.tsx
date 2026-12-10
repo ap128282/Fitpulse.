@@ -292,6 +292,18 @@ export default function CoachPage() {
                       </p>
                     );
                   })()}
+                  <details className="mt-2 rounded-lg bg-panel">
+                    <summary className="cursor-pointer list-none px-2.5 py-2 text-xs font-bold text-royal-light">Pourquoi ces choix ?</summary>
+                    <div className="space-y-2 px-2.5 pb-2.5 text-[11px] text-muted">
+                      {m.plan.rationale && <p className="text-white/90">{m.plan.rationale}</p>}
+                      {m.plan.exercises.map((e) => (
+                        <p key={e.slug}>
+                          <span className="font-bold text-white">{e.name} : </span>
+                          {e.why}
+                        </p>
+                      ))}
+                    </div>
+                  </details>
                   <p className="mt-2 text-[11px] text-muted">Chaque exercice démarre par une série d&apos;échauffement adaptée.</p>
                   <div className="mt-3 flex gap-2">
                     <button

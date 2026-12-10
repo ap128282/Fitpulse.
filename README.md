@@ -31,6 +31,12 @@ La clé reste côté serveur (`app/api/*`), jamais dans le navigateur.
 - Images d'exercices : free-exercise-db (domaine public) https://github.com/yuhonas/free-exercise-db
 - Produits et codes-barres : Open Food Facts (base libre) https://world.openfoodfacts.org
 
+## Catalogue
+
+300 exercices (muscle principal, muscles secondaires, matériel, difficulté, type de travail) et 155 équipements.
+Chaque machine guidée est une « capacité » distincte : le moteur et le coach n'utilisent que le matériel réellement coché.
+Quatre préréglages de lieux (grande salle commerciale, salle indépendante / prépa, home gym, poids du corps) restent modifiables équipement par équipement.
+
 ## Comptes (Supabase, gratuit)
 
 1. Crée un projet sur supabase.com, puis exécute `schema.sql` dans le SQL Editor.

@@ -511,6 +511,13 @@ export default function WorkoutLogger() {
         )}
       </div>
 
+      {active.rationale && (
+        <details className="panel mb-4 p-3">
+          <summary className="cursor-pointer list-none text-sm font-bold text-royal-light">Pourquoi cette séance ?</summary>
+          <p className="mt-2 text-sm text-muted">{active.rationale}</p>
+        </details>
+      )}
+
       <div className="space-y-5">
         {active.exercises.map((ex, ei) => {
           const last = lastPerformance(history, ex.slug);
@@ -580,6 +587,13 @@ export default function WorkoutLogger() {
                 {ex.technique && <p className="mb-2 text-xs text-muted-ink">{TECHNIQUE_HELP[ex.technique]}</p>}
 
                 <p className="mb-2 text-sm text-muted-ink">{ex.cue}</p>
+
+                {ex.why && (
+                  <details className="mb-2 rounded-lg bg-white ring-1 ring-line-cream">
+                    <summary className="cursor-pointer list-none px-2.5 py-2 text-xs font-bold text-royal">Pourquoi cet exercice ?</summary>
+                    <p className="px-2.5 pb-2.5 text-xs text-muted-ink">{ex.why}</p>
+                  </details>
+                )}
 
                 {ex.note && (
                   <p className="mb-2 flex items-start gap-1.5 rounded-lg bg-royal/10 px-2.5 py-2 text-xs font-semibold text-royal">

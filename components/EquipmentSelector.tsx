@@ -46,6 +46,7 @@ import {
   WEIGHT_TITLE,
 } from '@/lib/equipment';
 import { availableExercises } from '@/lib/ai-engine';
+import { ALL_MUSCLES, MUSCLE_LABEL } from '@/lib/profile';
 
 const ICONS: Record<IconKey, typeof Dumbbell> = {
   dumbbell: Dumbbell,
@@ -129,7 +130,9 @@ export default function EquipmentSelector({ compact = false }: Props) {
   const setWeights = (id: string, list: number[]) =>
     setProfile({ equipment: { ...profile.equipment, weights: { ...profile.equipment.weights, [id]: list } } });
 
-  const exerciseCount = availableExercises(profile).length;
+  const available = availableExercises(profile);
+  const exerciseCount = available.length;
+  const byMuscle = ALL_MUSCLES.map((m) => ({ m, n: available.filter((e) => e.muscle === m).length }));
   const editing = weightsFor ? EQUIPMENT_BY_ID[weightsFor] : null;
 
   return (
@@ -164,19 +167,37 @@ export default function EquipmentSelector({ compact = false }: Props) {
         ))}
       </div>
 
-      {/* Préréglages */}
-      <div className="flex flex-wrap gap-2">
-        {PRESETS.filter((p) => p.place === place).map((p) => (
-          <button key={p.id} type="button" onClick={() => applyPreset(p.id)} className="chip !py-1.5 text-xs">
-            {p.label}
+      {/* Préréglages de lieux */}
+      <div className="grid grid-cols-1 gap-2" role="group" aria-label="Préréglages rapides">
+        {PRESETS.map((p) => {
+          const same = p.place === place && p.ids.length === owned.length && p.ids.every((id) => owned.includes(id));
+          return (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={same}
+              onClick={() => applyPreset(p.id)}
+              className={`rounded-2xl border p-3 text-left transition ${same ? 'border-cream bg-cream text-ink' : 'border-line bg-panel'}`}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span className="font-bold">{p.label}</span>
+                <span className={`shrink-0 text-xs ${same ? 'text-muted-ink' : 'text-muted'}`}>
+                  {p.place === 'maison' ? 'Maison' : 'Salle'} · {p.ids.length} équipements
+                </span>
+              </span>
+              <span className={`mt-0.5 block text-xs ${same ? 'text-muted-ink' : 'text-muted'}`}>{p.desc}</span>
+            </button>
+          );
+        })}
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setOwned(items.filter((e) => e.category !== 'accessoires').map((e) => e.id))} className="chip flex-1 !py-1.5 text-center text-xs">
+            Tout cocher
           </button>
-        ))}
-        <button type="button" onClick={() => setOwned(items.filter((e) => e.category !== 'accessoires').map((e) => e.id))} className="chip !py-1.5 text-xs">
-          Tout cocher
-        </button>
-        <button type="button" onClick={() => setOwned([])} className="chip !py-1.5 text-xs">
-          Tout décocher
-        </button>
+          <button type="button" onClick={() => setOwned([])} className="chip flex-1 !py-1.5 text-center text-xs">
+            Tout décocher
+          </button>
+        </div>
+        <p className="text-xs text-muted">Un préréglage n&apos;est qu&apos;un point de départ : coche ou décoche ensuite chaque équipement, le coach n&apos;utilise que ta sélection.</p>
       </div>
 
       {/* Recherche et catégories */}
@@ -209,6 +230,19 @@ export default function EquipmentSelector({ compact = false }: Props) {
       <p className="text-xs text-muted" aria-live="polite">
         {owned.length} sélectionné{owned.length > 1 ? 's' : ''} sur {EQUIPMENT_CATALOG.length} références · {exerciseCount} exercices disponibles (le poids du corps est toujours inclus).
       </p>
+
+      <ul className="flex flex-wrap gap-1.5" aria-label="Exercices disponibles par muscle">
+        {byMuscle.map(({ m, n }) => (
+          <li key={m} className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${n === 0 ? 'bg-ember text-white' : 'bg-panel text-muted ring-1 ring-line'}`}>
+            {MUSCLE_LABEL[m]} {n}
+          </li>
+        ))}
+      </ul>
+      {byMuscle.some((x) => x.n === 0) && (
+        <p role="status" className="text-xs text-muted">
+          Aucun exercice pour : {byMuscle.filter((x) => x.n === 0).map((x) => MUSCLE_LABEL[x.m].toLowerCase()).join(', ')}. Ajoute du matériel (barre de traction, élastiques, haltères…) pour les travailler.
+        </p>
+      )}
 
       {/* Catalogue */}
       {grouped.length === 0 && <p className="panel p-4 text-center text-sm text-muted">Aucun équipement ne correspond à ta recherche.</p>}

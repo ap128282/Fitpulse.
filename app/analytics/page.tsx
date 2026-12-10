@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Plus } from 'lucide-react';
+import Link from 'next/link';
 import MeasurementsPanel from '@/components/MeasurementsPanel';
 import { dayKey, useHydrated, useStore } from '@/lib/store';
 import { epley1RM } from '@/lib/ai-engine';
@@ -82,6 +83,10 @@ export default function AnalyticsPage() {
         <h1 className="font-display text-5xl font-extrabold uppercase leading-none">Progression</h1>
         <p className="mt-1 text-sm text-muted">Force, volume et poids de corps</p>
       </header>
+
+      <Link href="/history" className="btn-outline w-full text-sm">
+        Historique détaillé par exercice
+      </Link>
 
       <section className="panel p-4" aria-label="1RM théorique">
         <div className="mb-3 flex items-center justify-between gap-3">

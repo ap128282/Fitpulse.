@@ -49,9 +49,21 @@ export type Equipment = EquipmentId;
  * par exemple « halteres » est fournie par n'importe quel type d'haltères.
  */
 export type Capability =
-  | 'halteres' | 'kettlebells' | 'banc-droit' | 'banc-reglable' | 'barre-traction'
-  | 'barre' | 'disques' | 'barre-disques' | 'poulies' | 'machines'
-  | 'trap-bar' | 'rack' | 'box' | 'elastiques' | 'equilibre' | 'swiss-ball' | 'traineau';
+  // Bancs et supports
+  | 'halteres' | 'kettlebells' | 'banc-droit' | 'banc-reglable' | 'banc-decline' | 'banc-abdos' | 'banc-lombaires' | 'pupitre'
+  // Barres, racks, Smith, landmine
+  | 'barre-traction' | 'barre' | 'disques' | 'barre-disques' | 'trap-bar' | 'rack' | 'smith' | 'landmine'
+  // Poulies (« poulies » = poulie réglable : haute et basse)
+  | 'poulies' | 'poulie-haute' | 'poulie-basse'
+  // Préparation physique, poids du corps, proprioception
+  | 'box' | 'elastiques' | 'equilibre' | 'swiss-ball' | 'traineau' | 'suspension' | 'dips-bar' | 'ghd'
+  | 'battle-rope' | 'ballon-lourd' | 'sac-lourd' | 'pneu' | 'farmer' | 'corde-sauter' | 'corde-grimper' | 'roue-abdos'
+  // Machines guidées : une capacité par machine, pour que seules les machines cochées soient utilisées
+  | 'm-chest-press' | 'm-incline-press' | 'm-decline-press' | 'm-pec-deck' | 'm-shoulder-press' | 'm-lateral-raise' | 'm-rear-delt'
+  | 'm-row' | 'm-low-row' | 'm-t-bar' | 'm-lat-pulldown' | 'm-pullover' | 'm-curl' | 'm-triceps' | 'm-dips' | 'm-assisted-pullup'
+  | 'm-shrug' | 'm-ab-crunch' | 'm-rotary' | 'm-back-ext' | 'm-reverse-hyper'
+  | 'm-leg-press' | 'm-hack-squat' | 'm-pendulum' | 'm-belt-squat' | 'm-leg-extension' | 'm-leg-curl-lying' | 'm-leg-curl-seated'
+  | 'm-leg-curl-standing' | 'm-adductor' | 'm-abductor' | 'm-calf-standing' | 'm-calf-seated' | 'm-hip-thrust' | 'm-glute-kickback' | 'm-multi-hip';
 
 export interface EquipmentSetup {
   home: EquipmentId[];
@@ -112,13 +124,21 @@ export type Mechanic = 'polyarticulaire' | 'isolation';
 /** Type de charge utilisée par l'exercice. */
 export type GearType = 'barre' | 'halteres' | 'kettlebell' | 'machine' | 'poulie' | 'poids-du-corps';
 
+/** Type de travail : force / polyarticulaire, isolation, ou une technique particulière. */
+export type WorkType = 'force' | 'isolation' | 'excentrique' | 'concentrique' | 'isometrique' | 'proprioception';
+
 /** Technique de travail particulière. */
 export type Technique = 'excentrique' | 'concentrique' | 'isometrique' | 'proprioception';
 
 export interface Exercise {
   slug: string;
   name: string;
+  /** Groupe musculaire principal. */
   muscle: Muscle;
+  /** Muscles secondaires (travaillés en renfort). */
+  secondary: Muscle[];
+  /** Difficulté : débutant, intermédiaire ou avancé. */
+  difficulty: Level;
   gear: GearType;
   mechanic: Mechanic;
   /** Charge de départ de référence (kg) pour un pratiquant de 75 kg. 0 = poids du corps. */
@@ -171,6 +191,8 @@ export interface PlannedExercise {
   tempo?: string;
   /** Remarque du coach IA pour cet exercice. */
   note?: string;
+  /** Pourquoi cet exercice : justification physiologique (sport, fatigue, objectif). */
+  why?: string;
 }
 
 export interface PlannedWorkout {
@@ -182,6 +204,8 @@ export interface PlannedWorkout {
   exercises: PlannedExercise[];
   /** Détail du temps : échauffement + séries + repos + transitions = durée choisie. */
   budget?: TimeBudget;
+  /** Explication globale des choix de la séance. */
+  rationale?: string;
 }
 
 export interface TimeBudget {
@@ -261,11 +285,14 @@ export interface AIPlanExercise {
   restSeconds?: number;
   tempo?: string;
   note?: string;
+  why?: string;
 }
 
 export interface AIPlan {
   name: string;
   focus: Focus;
+  /** Explication globale : pourquoi ces exercices, dans cet ordre, pour ce profil. */
+  rationale?: string;
   exercises: AIPlanExercise[];
 }
 
@@ -274,7 +301,13 @@ export interface ChatTurn {
   text: string;
 }
 
-export type CoachMode = 'chat' | 'swap';
+export type CoachMode = 'chat' | 'swap' | 'report';
+
+export interface ReportAnalysis {
+  analysis: string;
+  highlights: string[];
+  advice: string[];
+}
 
 export interface CoachRequestBody {
   mode?: CoachMode;

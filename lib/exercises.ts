@@ -1,4 +1,5 @@
-import type { Capability, Exercise, GearType, Muscle, Sport, Technique } from './types';
+import { CATALOG_EXERCISES } from './exerciseCatalog';
+import type { Capability, Exercise, GearType, Level, Muscle, Sport, Technique, WorkType } from './types';
 
 // Images de démonstration : base "free-exercise-db" (licence Unlicense, domaine public).
 // https://github.com/yuhonas/free-exercise-db
@@ -34,19 +35,19 @@ const ex = (
   extra: boolean | Extra = false
 ): Exercise => {
   const e: Extra = typeof extra === 'boolean' ? { conditioning: extra } : extra;
-  return { slug, name, muscle, gear, mechanic, startKg, step, needs, imageId, cue, ...e };
+  return { slug, name, muscle, secondary: [], difficulty: 'intermediaire', gear, mechanic, startKg, step, needs, imageId, cue, ...e };
 };
 
-export const EXERCISES: Exercise[] = [
+const BASE_EXERCISES: Exercise[] = [
   // ------------------------------- Pectoraux -------------------------------
   ex('developpe-couche-barre', 'Développé couché barre', 'pectoraux', 'barre', 'polyarticulaire', 50, 2.5, ['barre-disques', 'banc-droit'], 'Barbell_Bench_Press_-_Medium_Grip', 'Omoplates serrées, pieds ancrés, la barre descend sur le bas des pectoraux.'),
   ex('developpe-couche-halteres', 'Développé couché haltères', 'pectoraux', 'halteres', 'polyarticulaire', 20, 2, ['halteres', 'banc-droit'], 'Dumbbell_Bench_Press', 'Descends jusqu\'à sentir l\'étirement, coudes à environ 45° du corps.'),
   ex('developpe-incline-halteres', 'Développé incliné haltères', 'pectoraux', 'halteres', 'polyarticulaire', 18, 2, ['halteres', 'banc-reglable'], 'Incline_Dumbbell_Press', 'Banc incliné autour de 30°, pousse en gardant les omoplates basses.'),
-  ex('developpe-machine', 'Développé machine', 'pectoraux', 'machine', 'polyarticulaire', 40, 2.5, ['machines'], 'Machine_Bench_Press', 'Règle le siège pour que les poignées soient à hauteur de poitrine.'),
+  ex('developpe-machine', 'Développé machine', 'pectoraux', 'machine', 'polyarticulaire', 40, 2.5, ['m-chest-press'], 'Machine_Bench_Press', 'Règle le siège pour que les poignées soient à hauteur de poitrine.'),
   ex('pompes', 'Pompes', 'pectoraux', 'poids-du-corps', 'polyarticulaire', 0, 2.5, [], 'Pushups', 'Corps gainé de la tête aux talons, poitrine proche du sol.', true),
   ex('pompes-pieds-sureleves', 'Pompes pieds surélevés', 'pectoraux', 'poids-du-corps', 'polyarticulaire', 0, 2.5, [], 'Push-Ups_With_Feet_Elevated', 'Pieds sur une surface stable, ventre serré pour ne pas cambrer.', true),
   ex('ecarte-halteres', 'Écarté haltères', 'pectoraux', 'halteres', 'isolation', 10, 2, ['halteres', 'banc-droit'], 'Dumbbell_Flyes', 'Coudes légèrement fléchis, ouvre en arc de cercle sans descendre trop bas.'),
-  ex('pec-deck', 'Pec deck', 'pectoraux', 'machine', 'isolation', 35, 2.5, ['machines'], 'Butterfly', 'Rapproche les bras en contractant les pectoraux, sans hausser les épaules.'),
+  ex('pec-deck', 'Pec deck', 'pectoraux', 'machine', 'isolation', 35, 2.5, ['m-pec-deck'], 'Butterfly', 'Rapproche les bras en contractant les pectoraux, sans hausser les épaules.'),
   ex('ecarte-poulie-vis-a-vis', 'Écarté poulie vis-à-vis', 'pectoraux', 'poulie', 'isolation', 10, 2.5, ['poulies'], 'Cable_Crossover', 'Un pas en avant, buste légèrement penché, croise les mains devant toi.'),
 
   // --------------------------------- Dos -----------------------------------
@@ -63,11 +64,11 @@ export const EXERCISES: Exercise[] = [
   // -------------------------------- Épaules --------------------------------
   ex('developpe-militaire-barre', 'Développé militaire barre', 'epaules', 'barre', 'polyarticulaire', 35, 2.5, ['barre-disques'], 'Barbell_Shoulder_Press', 'Abdos et fessiers serrés, pousse la barre à la verticale au-dessus de la tête.'),
   ex('developpe-epaules-halteres', 'Développé épaules haltères', 'epaules', 'halteres', 'polyarticulaire', 14, 2, ['halteres'], 'Dumbbell_Shoulder_Press', 'Pousse au-dessus de la tête sans cambrer le bas du dos.'),
-  ex('developpe-epaules-machine', 'Développé épaules machine', 'epaules', 'machine', 'polyarticulaire', 30, 2.5, ['machines'], 'Machine_Shoulder_Military_Press', 'Dos collé au dossier, pousse sans verrouiller brutalement les coudes.'),
+  ex('developpe-epaules-machine', 'Développé épaules machine', 'epaules', 'machine', 'polyarticulaire', 30, 2.5, ['m-shoulder-press'], 'Machine_Shoulder_Military_Press', 'Dos collé au dossier, pousse sans verrouiller brutalement les coudes.'),
   ex('elevations-laterales-halteres', 'Élévations latérales haltères', 'epaules', 'halteres', 'isolation', 7, 1, ['halteres'], 'Side_Lateral_Raise', 'Monte les coudes jusqu\'à hauteur d\'épaules, sans élan.'),
   ex('elevations-laterales-poulie', 'Élévations latérales poulie', 'epaules', 'poulie', 'isolation', 5, 1.25, ['poulies'], 'Cable_Seated_Lateral_Raise', 'Tension constante : monte lentement et contrôle la descente.'),
   ex('oiseau-halteres', 'Oiseau haltères', 'epaules', 'halteres', 'isolation', 6, 1, ['halteres'], 'Reverse_Flyes', 'Buste penché, ouvre les bras en pensant aux arrières d\'épaules.'),
-  ex('oiseau-machine', 'Oiseau machine', 'epaules', 'machine', 'isolation', 25, 2.5, ['machines'], 'Reverse_Machine_Flyes', 'Poitrine contre le support, écarte les bras sans hausser les épaules.'),
+  ex('oiseau-machine', 'Oiseau machine', 'epaules', 'machine', 'isolation', 25, 2.5, ['m-rear-delt'], 'Reverse_Machine_Flyes', 'Poitrine contre le support, écarte les bras sans hausser les épaules.'),
   ex('face-pull', 'Face pull', 'epaules', 'poulie', 'isolation', 20, 2.5, ['poulies'], 'Face_Pull', 'Tire la corde vers le visage, coudes hauts, écarte bien les mains.'),
 
   // -------------------------------- Biceps ---------------------------------
@@ -76,7 +77,7 @@ export const EXERCISES: Exercise[] = [
   ex('curl-incline-halteres', 'Curl incliné haltères', 'biceps', 'halteres', 'isolation', 8, 1, ['halteres', 'banc-reglable'], 'Incline_Dumbbell_Curl', 'Bras pendants derrière le buste pour un grand étirement du biceps.'),
   ex('curl-marteau', 'Curl marteau', 'biceps', 'halteres', 'isolation', 12, 2, ['halteres'], 'Hammer_Curls', 'Paumes face à face, travaille aussi l\'avant-bras.'),
   ex('curl-marteau-poulie', 'Curl marteau poulie corde', 'biceps', 'poulie', 'isolation', 20, 2.5, ['poulies'], 'Cable_Hammer_Curls_-_Rope_Attachment', 'Garde les coudes fixes, serre en haut du mouvement.'),
-  ex('curl-pupitre-machine', 'Curl pupitre machine', 'biceps', 'machine', 'isolation', 20, 2.5, ['machines'], 'Machine_Preacher_Curls', 'Bras bien posés sur le pupitre, amplitude complète.'),
+  ex('curl-pupitre-machine', 'Curl pupitre machine', 'biceps', 'machine', 'isolation', 20, 2.5, ['m-curl'], 'Machine_Preacher_Curls', 'Bras bien posés sur le pupitre, amplitude complète.'),
 
   // -------------------------------- Triceps --------------------------------
   ex('barre-au-front', 'Barre au front', 'triceps', 'barre', 'isolation', 25, 2.5, ['barre-disques', 'banc-droit'], 'EZ-Bar_Skullcrusher', 'Seuls les avant-bras bougent, coudes pointés vers le plafond.'),
@@ -88,8 +89,8 @@ export const EXERCISES: Exercise[] = [
 
   // ------------------------------- Quadriceps ------------------------------
   ex('squat-barre', 'Squat barre', 'quadriceps', 'barre', 'polyarticulaire', 60, 2.5, ['barre-disques'], 'Barbell_Squat', 'Genoux dans l\'axe des pieds, descends en gardant le dos neutre.'),
-  ex('presse-a-cuisses', 'Presse à cuisses', 'quadriceps', 'machine', 'polyarticulaire', 100, 5, ['machines'], 'Leg_Press', 'Bas du dos plaqué, ne verrouille pas les genoux en haut.'),
-  ex('hack-squat', 'Hack squat', 'quadriceps', 'machine', 'polyarticulaire', 60, 5, ['machines'], 'Hack_Squat', 'Dos au dossier, descends jusqu\'à la parallèle ou plus bas.'),
+  ex('presse-a-cuisses', 'Presse à cuisses', 'quadriceps', 'machine', 'polyarticulaire', 100, 5, ['m-leg-press'], 'Leg_Press', 'Bas du dos plaqué, ne verrouille pas les genoux en haut.'),
+  ex('hack-squat', 'Hack squat', 'quadriceps', 'machine', 'polyarticulaire', 60, 5, ['m-hack-squat'], 'Hack_Squat', 'Dos au dossier, descends jusqu\'à la parallèle ou plus bas.'),
   ex('goblet-squat', 'Goblet squat kettlebell', 'quadriceps', 'kettlebell', 'polyarticulaire', 16, 4, ['kettlebells'], 'Goblet_Squat', 'Kettlebell contre la poitrine, coudes entre les genoux en bas.', true),
   ex('squat-haltere', 'Squat haltère', 'quadriceps', 'halteres', 'polyarticulaire', 16, 2, ['halteres'], 'Dumbbell_Squat', 'Haltères le long du corps, poitrine haute, pousse dans les talons.'),
   ex('fentes-statiques-halteres', 'Fentes statiques haltères', 'quadriceps', 'halteres', 'polyarticulaire', 12, 2, ['halteres'], 'Split_Squat_with_Dumbbells', 'Buste droit, genou avant au-dessus de la cheville.'),
@@ -97,13 +98,13 @@ export const EXERCISES: Exercise[] = [
   ex('fentes-marchees', 'Fentes marchées', 'quadriceps', 'poids-du-corps', 'polyarticulaire', 0, 2.5, [], 'Bodyweight_Walking_Lunge', 'Grands pas, buste droit, genou arrière frôle le sol.', true),
   ex('squat-poids-du-corps', 'Squat poids du corps', 'quadriceps', 'poids-du-corps', 'polyarticulaire', 0, 2.5, [], 'Bodyweight_Squat', 'Talons au sol, descends en poussant les fesses vers l\'arrière.', true),
   ex('squat-saute', 'Squats sautés', 'quadriceps', 'poids-du-corps', 'polyarticulaire', 0, 2.5, [], 'Freehand_Jump_Squat', 'Réception souple sur la pointe des pieds, enchaîne sans te précipiter.', true),
-  ex('leg-extension', 'Leg extension', 'quadriceps', 'machine', 'isolation', 40, 2.5, ['machines'], 'Leg_Extensions', 'Contracte les cuisses en haut, descente lente.'),
+  ex('leg-extension', 'Leg extension', 'quadriceps', 'machine', 'isolation', 40, 2.5, ['m-leg-extension'], 'Leg_Extensions', 'Contracte les cuisses en haut, descente lente.'),
 
   // --------------------------------- Ischios -------------------------------
   ex('souleve-de-terre-roumain', 'Soulevé de terre roumain', 'ischios', 'barre', 'polyarticulaire', 60, 2.5, ['barre-disques'], 'Romanian_Deadlift', 'Genoux légèrement fléchis, pousse les fesses vers l\'arrière, dos plat.'),
   ex('souleve-de-terre-jambes-tendues-halteres', 'Soulevé de terre jambes tendues haltères', 'ischios', 'halteres', 'polyarticulaire', 18, 2, ['halteres'], 'Stiff-Legged_Dumbbell_Deadlift', 'Haltères près des jambes, étire les ischios sans arrondir le dos.'),
-  ex('leg-curl-allonge', 'Leg curl allongé', 'ischios', 'machine', 'isolation', 35, 2.5, ['machines'], 'Lying_Leg_Curls', 'Hanches collées au banc, fléchis les genoux sans à-coup.'),
-  ex('leg-curl-assis', 'Leg curl assis', 'ischios', 'machine', 'isolation', 35, 2.5, ['machines'], 'Seated_Leg_Curl', 'Règle le coussin sur le bas du mollet, amplitude complète.'),
+  ex('leg-curl-allonge', 'Leg curl allongé', 'ischios', 'machine', 'isolation', 35, 2.5, ['m-leg-curl-lying'], 'Lying_Leg_Curls', 'Hanches collées au banc, fléchis les genoux sans à-coup.'),
+  ex('leg-curl-assis', 'Leg curl assis', 'ischios', 'machine', 'isolation', 35, 2.5, ['m-leg-curl-seated'], 'Seated_Leg_Curl', 'Règle le coussin sur le bas du mollet, amplitude complète.'),
   ex('swing-kettlebell', 'Swing kettlebell', 'ischios', 'kettlebell', 'polyarticulaire', 16, 4, ['kettlebells'], 'One-Arm_Kettlebell_Swings', 'Mouvement de charnière de hanches : les bras guident, les hanches propulsent.', true),
 
   // -------------------------------- Fessiers -------------------------------
@@ -112,8 +113,8 @@ export const EXERCISES: Exercise[] = [
   ex('kickback-poulie', 'Kickback fessier poulie', 'fessiers', 'poulie', 'isolation', 15, 2.5, ['poulies'], 'One-Legged_Cable_Kickback', 'Bassin stable, envoie la jambe vers l\'arrière sans cambrer.'),
 
   // -------------------------------- Mollets --------------------------------
-  ex('mollets-debout-machine', 'Mollets debout machine', 'mollets', 'machine', 'isolation', 60, 5, ['machines'], 'Standing_Calf_Raises', 'Descends le talon bas, monte sur la pointe des pieds et marque une pause.'),
-  ex('mollets-presse', 'Mollets à la presse', 'mollets', 'machine', 'isolation', 80, 5, ['machines'], 'Calf_Press_On_The_Leg_Press_Machine', 'Jambes tendues, amplitude maximale à chaque répétition.'),
+  ex('mollets-debout-machine', 'Mollets debout machine', 'mollets', 'machine', 'isolation', 60, 5, ['m-calf-standing'], 'Standing_Calf_Raises', 'Descends le talon bas, monte sur la pointe des pieds et marque une pause.'),
+  ex('mollets-presse', 'Mollets à la presse', 'mollets', 'machine', 'isolation', 80, 5, ['m-leg-press'], 'Calf_Press_On_The_Leg_Press_Machine', 'Jambes tendues, amplitude maximale à chaque répétition.'),
   ex('mollets-assis-haltere', 'Mollets assis haltère', 'mollets', 'halteres', 'isolation', 10, 2, ['halteres', 'banc-droit'], 'Dumbbell_Seated_One-Leg_Calf_Raise', 'Haltère sur le genou, monte lentement sur la pointe du pied.'),
 
   // --------------------------------- Abdos ---------------------------------
@@ -156,7 +157,174 @@ export const EXERCISES: Exercise[] = [
   ex('developpe-couche-serre', 'Développé couché prise serrée', 'triceps', 'barre', 'polyarticulaire', 40, 2.5, ['barre-disques', 'banc-droit'], 'Close-Grip_Barbell_Bench_Press', "Mains à peine plus serrées que les épaules, coudes près du corps."),
 ];
 
+
+// ---------------------------------------------------------------------------
+// Enrichissement du catalogue de base : muscles secondaires, difficulté, matériel précis
+// Format : « slug=muscles secondaires;difficulté » (d = débutant, i = intermédiaire, a = avancé)
+// ---------------------------------------------------------------------------
+
+const MUSCLE_CODE: Record<string, Muscle> = { pec: 'pectoraux', dos: 'dos', epa: 'epaules', bic: 'biceps', tri: 'triceps', qua: 'quadriceps', isc: 'ischios', fes: 'fessiers', mol: 'mollets', abd: 'abdos' };
+const LEVEL_CODE: Record<string, Level> = { d: 'debutant', i: 'intermediaire', a: 'avance' };
+
+const ENRICH = `
+developpe-couche-barre=tri,epa;i
+developpe-couche-halteres=tri,epa;i
+developpe-incline-halteres=epa,tri;i
+developpe-machine=tri,epa;d
+pompes=tri,epa,abd;d
+pompes-pieds-sureleves=epa,tri;i
+ecarte-halteres=epa;i
+pec-deck=epa;d
+ecarte-poulie-vis-a-vis=epa;i
+tractions=bic,abd;i
+tractions-supination=bic;i
+rowing-barre=bic,isc;i
+tirage-vertical=bic;d
+rowing-haltere-unilateral=bic;d
+rowing-poulie-assis=bic;d
+rowing-inverse=bic,abd;d
+pull-over-poulie=tri;i
+souleve-de-terre=isc,fes,qua;a
+developpe-militaire-barre=tri,abd;i
+developpe-epaules-halteres=tri;d
+developpe-epaules-machine=tri;d
+elevations-laterales-halteres=;d
+elevations-laterales-poulie=;i
+oiseau-halteres=dos;d
+oiseau-machine=dos;d
+face-pull=dos;d
+curl-barre=;d
+curl-halteres=;d
+curl-incline-halteres=;i
+curl-marteau=;d
+curl-marteau-poulie=;d
+curl-pupitre-machine=;d
+barre-au-front=;i
+extension-poulie-corde=;d
+extension-triceps-haltere=;d
+kickback-triceps=;d
+dips-sur-banc=pec,epa;d
+pompes-prise-serree=pec,epa;d
+squat-barre=fes,isc,abd;i
+presse-a-cuisses=fes,isc;d
+hack-squat=fes;d
+goblet-squat=fes,abd;d
+squat-haltere=fes;d
+fentes-statiques-halteres=fes,isc;i
+montee-sur-banc=fes;d
+fentes-marchees=fes,isc;d
+squat-poids-du-corps=fes;d
+squat-saute=fes,mol;i
+leg-extension=;d
+burpees=pec,tri,abd;i
+souleve-de-terre-roumain=fes,dos;i
+souleve-de-terre-jambes-tendues-halteres=fes,dos;d
+leg-curl-allonge=mol;d
+leg-curl-assis=mol;d
+swing-kettlebell=fes,dos,abd;i
+hip-thrust-barre=isc;i
+pont-fessier-unilateral=isc;d
+kickback-poulie=isc;d
+mollets-debout-machine=;d
+mollets-presse=;d
+mollets-assis-haltere=;d
+crunch-poulie=;d
+releve-de-jambes-suspendu=;i
+crunch=;d
+russian-twist=;d
+mountain-climbers=epa,qua;d
+descente-marche-excentrique=fes;i
+squat-tempo-poids-du-corps=fes;d
+squat-tempo-barre=fes,abd;i
+wall-sit=fes;d
+fente-isometrique=fes;i
+pont-fessier-isometrique=isc;d
+mollets-excentriques-unipodal=;i
+releves-tibial=;d
+equilibre-unipodal=fes,abd;d
+squat-plateau-equilibre=fes,abd;i
+souleve-terre-unipodal-kettlebell=fes,abd;i
+squat-unipodal-box=fes;a
+saut-sur-box=fes,mol;i
+fentes-laterales=qua;d
+fentes-arriere-halteres=fes,isc;i
+curl-ischios-ballon=fes,mol;i
+souleve-de-terre-trap-bar=qua,fes,dos;i
+poussee-traineau=fes,mol;i
+good-morning-elastique=fes,dos;d
+mollets-elastique=;d
+ecarte-elastique=dos;d
+tractions-assistees-elastique=bic;d
+planche=epa;d
+planche-laterale=;d
+dead-bug=;d
+crunch-ballon=;d
+superman=fes,isc;d
+developpe-incline-barre=epa,tri;i
+developpe-couche-serre=pec,epa;i
+`;
+
+/** Matériel plus précis : une machine = une capacité, une poulie haute ou basse = une capacité. */
+const NEEDS_FIX: Record<string, Capability[]> = {
+  'developpe-machine': ['m-chest-press'],
+  'pec-deck': ['m-pec-deck'],
+  'developpe-epaules-machine': ['m-shoulder-press'],
+  'oiseau-machine': ['m-rear-delt'],
+  'curl-pupitre-machine': ['m-curl'],
+  'presse-a-cuisses': ['m-leg-press'],
+  'hack-squat': ['m-hack-squat'],
+  'leg-extension': ['m-leg-extension'],
+  'leg-curl-allonge': ['m-leg-curl-lying'],
+  'leg-curl-assis': ['m-leg-curl-seated'],
+  'mollets-debout-machine': ['m-calf-standing'],
+  'mollets-presse': ['m-leg-press'],
+  'tirage-vertical': ['poulie-haute'],
+  'rowing-poulie-assis': ['poulie-basse'],
+  'pull-over-poulie': ['poulie-haute'],
+  'elevations-laterales-poulie': ['poulie-basse'],
+  'face-pull': ['poulie-haute'],
+  'curl-marteau-poulie': ['poulie-basse'],
+  'extension-poulie-corde': ['poulie-haute'],
+  'kickback-poulie': ['poulie-basse'],
+  'crunch-poulie': ['poulie-haute'],
+};
+
+const IMAGE_FIX: Record<string, string> = { 'planche-laterale': 'Side_Bridge' };
+
+for (const line of ENRICH.split('\n')) {
+  const m = line.match(/^([a-z0-9-]+)=([a-z,]*);([dia])$/);
+  if (!m) continue;
+  const e = BASE_EXERCISES.find((x) => x.slug === m[1]);
+  if (!e) continue;
+  e.secondary = m[2] ? m[2].split(',').map((c) => MUSCLE_CODE[c]) : [];
+  e.difficulty = LEVEL_CODE[m[3]];
+}
+for (const e of BASE_EXERCISES) {
+  if (NEEDS_FIX[e.slug]) e.needs = NEEDS_FIX[e.slug];
+  if (IMAGE_FIX[e.slug]) e.imageId = IMAGE_FIX[e.slug];
+}
+
+/** Catalogue complet : base + exercices ajoutés par groupe musculaire. */
+export const EXERCISES: Exercise[] = [...BASE_EXERCISES, ...CATALOG_EXERCISES];
+
 export const EXERCISE_BY_SLUG: Record<string, Exercise> = Object.fromEntries(EXERCISES.map((e) => [e.slug, e]));
+
+/** Type de travail : force (polyarticulaire), isolation, ou technique (excentrique, isométrique, proprioception...). */
+export function workTypeOf(e: Pick<Exercise, 'technique' | 'mechanic'>): WorkType {
+  return e.technique ?? (e.mechanic === 'polyarticulaire' ? 'force' : 'isolation');
+}
+
+export const WORKTYPE_LABEL: Record<WorkType, string> = {
+  force: 'Force (polyarticulaire)',
+  isolation: 'Isolation',
+  excentrique: 'Excentrique',
+  concentrique: 'Concentrique / explosif',
+  isometrique: 'Isométrique',
+  proprioception: 'Proprioception / trail',
+};
+
+export const DIFFICULTY_LABEL: Record<Level, string> = { debutant: 'Débutant', intermediaire: 'Intermédiaire', avance: 'Avancé' };
+
 
 export const GEAR_LABEL: Record<GearType, string> = {
   barre: 'Barre',

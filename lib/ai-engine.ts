@@ -3,7 +3,7 @@
 
 import { canDo, EXERCISE_BY_SLUG, EXERCISES } from './exercises';
 import { capabilitiesFor, ownedIds, weightsFor } from './equipment';
-import { GOAL_LABEL, MUSCLE_LABEL } from './profile';
+import { GOAL_LABEL, MUSCLE_LABEL, SPORT_LABEL } from './profile';
 import type {
   AIPlan,
   Capability,
@@ -362,6 +362,14 @@ export function plateBreakdown(total: number, bar: number, available: number[] =
 // ---------------------------------------------------------------------------
 
 const LEVEL_FACTOR: Record<Level, number> = { debutant: 0.75, intermediaire: 1, avance: 1.2 };
+const LEVEL_RANK: Record<Level, number> = { debutant: 0, intermediaire: 1, avance: 2 };
+
+/** Pénalité de choix : un exercice trop difficile pour le niveau est évité, un exercice trop facile très légèrement. */
+function levelPenalty(e: Pick<Exercise, 'difficulty'>, level: Level): number {
+  const d = LEVEL_RANK[e.difficulty] - LEVEL_RANK[level];
+  // +1 niveau : léger malus ; +2 niveaux (avancé pour un débutant) : quasi exclu ; plus facile : presque neutre.
+  return d >= 2 ? 6 : d === 1 ? 1 : d < 0 ? 0.1 * -d : 0;
+}
 const BODYWEIGHT_REPS: Record<Level, number> = { debutant: 8, intermediaire: 12, avance: 15 };
 
 /**
@@ -407,6 +415,7 @@ export interface BuildOverrides {
   restSeconds?: number;
   note?: string;
   tempo?: string;
+  why?: string;
 }
 
 function findLastSets(history: HistorySession[], slug: string): LoggedSet[] | null {
@@ -468,7 +477,23 @@ export function buildPlannedExercise(e: Exercise, ctx: BuildCtx, over: BuildOver
     technique: e.technique,
     tempo: over.tempo ?? e.tempo,
     note: over.note,
+    why: over.why ?? explainExercise(e, profile),
   };
+}
+
+/** Justification courte et concrète d'un exercice, affichée dans la séance (sans appel réseau). */
+export function explainExercise(e: Exercise, profile: UserProfile): string {
+  const parts: string[] = [];
+  if (e.technique) parts.push(`${TECHNIQUE_LABEL[e.technique]} : ${TECHNIQUE_HELP[e.technique]}`);
+  if (profile.sport !== 'aucun' && e.sports?.includes(profile.sport)) parts.push(`Utile pour ton sport (${SPORT_LABEL[profile.sport].toLowerCase()}).`);
+  if (profile.priorityMuscles.includes(e.muscle)) parts.push(`${MUSCLE_LABEL[e.muscle]} fait partie de tes muscles prioritaires.`);
+  if (e.secondary.length > 0) parts.push(`Travaille aussi : ${e.secondary.map((m) => MUSCLE_LABEL[m].toLowerCase()).join(', ')}.`);
+  parts.push(
+    e.mechanic === 'polyarticulaire'
+      ? 'Mouvement polyarticulaire : plusieurs muscles travaillent ensemble, ce qui permet de charger lourd et de progresser vite.'
+      : "Exercice d'isolation : il cible précisément le muscle pour compléter le travail des gros mouvements."
+  );
+  return parts.join(' ');
 }
 
 export function estimateMinutes(exercises: PlannedExercise[]): number {
@@ -566,6 +591,10 @@ export interface GenerateOptions {
   targetMuscle?: Muscle;
   /** Plusieurs muscles mis en avant (priorités + besoins du sport) : environ 65 % des exercices, le reste assure l'équilibre. */
   emphasis?: Muscle[];
+  /** Muscles encore fatigués : évités autant que possible (carte de récupération). */
+  avoidMuscles?: Muscle[];
+  /** Nombre minimal d'exercices, même si le temps est court (la compression réduit ensuite séries et repos). */
+  minExercises?: number;
   /** Part des créneaux réservée aux muscles mis en avant (0,68 par défaut). */
   emphasisShare?: number;
   /** Muscles d'équilibre, du moins couvert au plus couvert dans la semaine (fournis par le planificateur). */
@@ -578,6 +607,7 @@ export interface GenerateOptions {
 export function generateWorkout(opts: GenerateOptions): PlannedWorkout {
   const { duration, goal, profile, targetMuscle } = opts;
   const emphasis = (opts.emphasis ?? []).filter((m, i, a) => a.indexOf(m) === i);
+  const avoid = opts.avoidMuscles ?? [];
   const history = opts.history ?? [];
   const rand = mulberry32(opts.seed ?? Date.now());
   const caps = ownedCapabilities(profile);
@@ -637,6 +667,12 @@ export function generateWorkout(opts: GenerateOptions): PlannedWorkout {
     slots = [...base, ...priority].sort((a, b) => Number(priority.includes(b)) - Number(priority.includes(a)));
   }
 
+  // Muscles fatigués : on retire leurs créneaux tant qu'il en reste assez pour une séance cohérente.
+  if (avoid.length > 0) {
+    const rested = slots.filter((m) => !avoid.includes(m));
+    if (rested.length >= 2) slots = rested;
+  }
+
   const budget = duration * 60 - 150;
   const chosen: Exercise[] = [];
   let used = 0;
@@ -651,6 +687,8 @@ export function generateWorkout(opts: GenerateOptions): PlannedWorkout {
     if (goal === 'pompiers' && e.conditioning) s += 1.5;
     if (e.sports?.includes(profile.sport)) s += 2;
     if (risky.has(e.slug)) s -= 3;
+    if (avoid.includes(e.muscle)) s -= 4;
+    s -= levelPenalty(e, profile.level);
     return s;
   };
 
@@ -678,6 +716,18 @@ export function generateWorkout(opts: GenerateOptions): PlannedWorkout {
       if (tryAdd(muscle)) added = true;
     }
     if (!added) break;
+  }
+
+  // Séances très courtes (express) : on garantit un minimum d'exercices, la compression ajuste séries et repos.
+  for (const muscle of slots) {
+    if (chosen.length >= (opts.minExercises ?? 0)) break;
+    const cand = EXERCISES.filter((e) => e.muscle === muscle && !chosen.includes(e) && canDo(e, caps))
+      .map((e) => ({ e, score: score(e, chosenCount(muscle) === 0) }))
+      .sort((a, b) => b.score - a.score)[0];
+    if (cand) {
+      chosen.push(cand.e);
+      used += exerciseSeconds(cand.e, goal);
+    }
   }
 
   // Sports d'endurance : séance jambes = au moins un travail excentrique, isométrique et de proprioception.
@@ -733,6 +783,7 @@ export function alternativesFor(
       if (current.technique && e.technique === current.technique) s += 1;
       if (e.sports?.includes(profile.sport)) s += 0.5;
       if (risky.has(e.slug)) s -= 3;
+      s -= levelPenalty(e, profile.level);
       return { e, s };
     })
     .sort((a, b) => b.s - a.s)
@@ -776,13 +827,14 @@ export function buildWorkoutFromPlan(
         restSeconds: item.restSeconds ? clamp(Math.round(item.restSeconds), 20, 300) : undefined,
         note: item.note,
         tempo: item.tempo,
+        why: item.why,
       })
     );
   }
   if (exercises.length < 2) return null;
 
   return finalizeWorkout(
-    { name: plan.name.slice(0, 60) || `${FOCUS_SHORT[plan.focus]} · ${GOAL_LABEL[opts.goal]}`, focus: plan.focus, goal: opts.goal, duration: opts.duration },
+    { name: plan.name.slice(0, 60) || `${FOCUS_SHORT[plan.focus]} · ${GOAL_LABEL[opts.goal]}`, focus: plan.focus, goal: opts.goal, duration: opts.duration, rationale: plan.rationale },
     exercises
   );
 }
@@ -884,7 +936,7 @@ export function compressToDuration(exercises: PlannedExercise[], targetSec: numb
   return { exercises: list, notes };
 }
 
-function finalizeWorkout(base: { name: string; focus: Focus; goal: Goal; duration: number }, built: PlannedExercise[]): PlannedWorkout {
+export function finalizeWorkout(base: { name: string; focus: Focus; goal: Goal; duration: number; rationale?: string }, built: PlannedExercise[]): PlannedWorkout {
   const targetSec = base.duration * 60;
   const { exercises, notes } = compressToDuration(built, targetSec, base.goal);
   const budget = computeBudget(exercises, targetSec, notes);

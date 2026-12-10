@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Activity, AlertTriangle, Bell, Bot, Building2, CalendarDays, Clock, Dumbbell, Flame, Home, Play, Ruler, Trophy, Zap } from 'lucide-react';
 import ExerciseDemo from '@/components/ExerciseDemo';
+import ExpressSheet from '@/components/ExpressSheet';
 import { dayKey, useHydrated, useStore } from '@/lib/store';
 import { useAuthEmail } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -50,6 +51,7 @@ export default function DashboardPage() {
   const setPlace = useStore((s) => s.setPlace);
   const meals = useStore((s) => s.meals);
   const email = useAuthEmail();
+  const [expressOpen, setExpressOpen] = useState(false);
   const measurementLog = useStore((s) => s.measurementLog);
   const fatigue = useMemo(() => computeFatigue(history), [history]);
 
@@ -174,14 +176,36 @@ export default function DashboardPage() {
                 <CalendarDays size={16} className="text-royal-light" />
                 Ma semaine
               </Link>
+              <Link href="/week?view=7j" className="panel flex items-center gap-2 p-3 text-sm font-bold">
+                <Bell size={16} className="text-royal-light" />
+                Bilan 7 jours
+              </Link>
               <Link href="/recovery" className="panel flex items-center gap-2 p-3 text-sm font-bold">
                 <Activity size={16} className="text-royal-light" />
                 Récupération
+              </Link>
+              <Link href="/history" className="panel flex items-center gap-2 p-3 text-sm font-bold">
+                <Dumbbell size={16} className="text-royal-light" />
+                Historique
               </Link>
             </div>
           </section>
         );
       })()}
+
+      {/* Séance Express */}
+      {!active && (
+        <button type="button" onClick={() => setExpressOpen(true)} className="btn-white w-full !justify-between !py-3.5 text-left" aria-label="Séance Express de 15 à 20 minutes">
+          <span className="flex items-center gap-2.5">
+            <Zap size={20} className="text-royal" />
+            <span>
+              <span className="block font-bold leading-tight">Séance Express</span>
+              <span className="block text-xs font-medium text-muted-ink">15-20 min · temps court, fatigué, sans matériel</span>
+            </span>
+          </span>
+          <Play size={16} className="text-royal" />
+        </button>
+      )}
 
       {/* Lieu */}
       <div role="group" aria-label="Lieu d'entraînement" className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-panel p-1">
@@ -407,6 +431,8 @@ export default function DashboardPage() {
           </ul>
         )}
       </section>
+
+      {expressOpen && <ExpressSheet onClose={() => setExpressOpen(false)} />}
     </div>
   );
 }

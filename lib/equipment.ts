@@ -88,21 +88,21 @@ export const EQUIPMENT_CATALOG: EquipItem[] = [
   it('disques-standard', 'Disques standard (30 mm)', 'libres', 'both', ['disques'], 'plate', 'circle'),
   it('disques-bumper', 'Disques bumper (caoutchouc)', 'libres', 'both', ['disques'], 'plate', 'circle'),
   it('disques-fractionnes', 'Disques fractionnés (0,5 à 1,25 kg)', 'libres', 'both', ['disques'], 'plate', 'circle'),
-  it('medecine-ball', 'Médecine ball', 'libres', 'both', [], 'ball', 'circle'),
-  it('slam-ball', 'Slam ball', 'libres', 'both', [], 'ball', 'circle'),
+  it('medecine-ball', 'Médecine ball', 'libres', 'both', ['ballon-lourd'], 'ball', 'circle'),
+  it('slam-ball', 'Slam ball', 'libres', 'both', ['ballon-lourd'], 'ball', 'circle'),
   it('gilet-leste', 'Gilet lesté', 'libres', 'both', [], 'plate', 'shield'),
-  it('sac-sable', 'Sac de sable (sandbag)', 'libres', 'both', [], 'plate', 'weight'),
+  it('sac-sable', 'Sac de sable (sandbag)', 'libres', 'both', ['sac-lourd'], 'plate', 'weight'),
 
   // ---------------------------------- Bancs ---------------------------------
   it('banc-plat', 'Banc plat', 'bancs', 'both', ['banc-droit']),
   it('banc-reglable', 'Banc réglable (incliné / décliné)', 'bancs', 'both', ['banc-droit', 'banc-reglable']),
   it('banc-incline-fixe', 'Banc incliné fixe', 'bancs', 'salle', ['banc-reglable']),
-  it('banc-decline', 'Banc décliné', 'bancs', 'salle'),
+  it('banc-decline', 'Banc décliné', 'bancs', 'salle', ['banc-decline']),
   it('banc-compact', 'Banc compact pliable (maison)', 'bancs', 'both', ['banc-droit']),
-  it('banc-scott', 'Pupitre à biceps (Larry Scott)', 'bancs', 'both'),
-  it('banc-abdos', 'Banc à abdos', 'bancs', 'both'),
-  it('banc-lombaires', 'Banc à lombaires 45°', 'bancs', 'salle'),
-  it('chaise-romaine', 'Chaise romaine', 'bancs', 'salle'),
+  it('banc-scott', 'Pupitre à biceps (Larry Scott)', 'bancs', 'both', ['pupitre']),
+  it('banc-abdos', 'Banc à abdos', 'bancs', 'both', ['banc-abdos']),
+  it('banc-lombaires', 'Banc à lombaires 45°', 'bancs', 'salle', ['banc-lombaires']),
+  it('chaise-romaine', 'Chaise romaine', 'bancs', 'salle', ['banc-lombaires']),
   it('banc-militaire', 'Banc de développé militaire (dossier droit)', 'bancs', 'salle', ['banc-reglable']),
 
   // ----------------------------- Racks et cages -----------------------------
@@ -110,18 +110,18 @@ export const EQUIPMENT_CATALOG: EquipItem[] = [
   it('cage-squat', 'Cage de squat / power rack (avec barre de traction)', 'racks', 'both', ['rack', 'barre-traction']),
   it('rack-mural', 'Rack mural pliable', 'racks', 'both', ['rack']),
   it('supports-developpe', 'Supports de développé couché', 'racks', 'both', ['rack']),
-  it('smith', 'Smith machine (barre guidée)', 'racks', 'salle', ['machines']),
-  it('landmine', 'Landmine (ancrage de barre)', 'racks', 'both'),
+  it('smith', 'Smith machine (barre guidée)', 'racks', 'salle', ['smith']),
+  it('landmine', 'Landmine (ancrage de barre)', 'racks', 'both', ['landmine']),
   it('plateforme-souleve', 'Plateforme de soulevé de terre', 'racks', 'salle'),
   it('stand-barre-curl', 'Stand à barre de curl', 'racks', 'salle'),
 
   // ---------------------------------- Poulies -------------------------------
-  it('poulie-haute', 'Poulie haute', 'poulies', 'salle', ['poulies']),
-  it('poulie-basse', 'Poulie basse', 'poulies', 'salle', ['poulies']),
+  it('poulie-haute', 'Poulie haute', 'poulies', 'salle', ['poulie-haute']),
+  it('poulie-basse', 'Poulie basse', 'poulies', 'salle', ['poulie-basse']),
   it('poulie-reglable', 'Poulie réglable double', 'poulies', 'salle', ['poulies']),
   it('crossover', 'Station de câbles (crossover)', 'poulies', 'salle', ['poulies']),
-  it('station-tirage', 'Station tirage vertical', 'poulies', 'salle', ['poulies']),
-  it('rowing-poulie', 'Rowing poulie assis', 'poulies', 'salle', ['poulies']),
+  it('station-tirage', 'Station tirage vertical', 'poulies', 'salle', ['poulie-haute']),
+  it('rowing-poulie', 'Rowing poulie assis', 'poulies', 'salle', ['poulie-basse']),
   it('poulie-murale', 'Poulie murale (maison)', 'poulies', 'both', ['poulies']),
   it('station-multifonction', 'Station multifonction (home gym)', 'poulies', 'both', ['poulies']),
   it('corde-triceps', 'Corde triceps', 'poulies', 'both'),
@@ -130,45 +130,45 @@ export const EQUIPMENT_CATALOG: EquipItem[] = [
   it('sangle-cheville', 'Sangle de cheville pour poulie', 'poulies', 'both'),
 
   // ------------------------- Machines haut du corps -------------------------
-  it('pec-deck', 'Pec deck / butterfly', 'machines-haut', 'salle', ['machines']),
-  it('developpe-convergent', 'Développé machine convergent', 'machines-haut', 'salle', ['machines']),
-  it('developpe-incline-machine', 'Développé incliné machine', 'machines-haut', 'salle', ['machines']),
-  it('developpe-decline-machine', 'Développé décliné machine', 'machines-haut', 'salle', ['machines']),
-  it('developpe-epaules-machine', 'Développé épaules machine', 'machines-haut', 'salle', ['machines']),
-  it('elevations-laterales-machine', 'Élévations latérales machine', 'machines-haut', 'salle', ['machines']),
-  it('oiseau-machine', 'Oiseau inversé machine', 'machines-haut', 'salle', ['machines']),
-  it('rowing-machine', 'Rowing machine assis (poitrine appuyée)', 'machines-haut', 'salle', ['machines']),
-  it('t-bar-row', 'T-bar row (rowing en T)', 'machines-haut', 'salle', ['machines']),
-  it('tirage-horizontal', 'Tirage horizontal machine', 'machines-haut', 'salle', ['machines']),
-  it('tirage-vertical-machine', 'Tirage vertical machine', 'machines-haut', 'salle', ['machines']),
-  it('pullover-machine', 'Pull-over machine', 'machines-haut', 'salle', ['machines']),
-  it('curl-machine', 'Curl biceps machine', 'machines-haut', 'salle', ['machines']),
-  it('triceps-machine', 'Extension triceps machine', 'machines-haut', 'salle', ['machines']),
-  it('dips-machine', 'Dips guidés / assistés', 'machines-haut', 'salle', ['machines']),
-  it('traction-assistee', 'Machine à tractions assistées', 'machines-haut', 'salle', ['machines', 'barre-traction']),
-  it('shrug-machine', 'Machine à shrugs (trapèzes)', 'machines-haut', 'salle', ['machines']),
-  it('abdos-machine', 'Crunch machine (abdos)', 'machines-haut', 'salle', ['machines']),
-  it('rotary-torso', 'Rotation du buste (rotary torso)', 'machines-haut', 'salle', ['machines']),
-  it('lombaires-machine', 'Extension lombaires machine', 'machines-haut', 'salle', ['machines']),
+  it('pec-deck', 'Pec deck / butterfly', 'machines-haut', 'salle', ['m-pec-deck']),
+  it('developpe-convergent', 'Développé machine convergent', 'machines-haut', 'salle', ['m-chest-press']),
+  it('developpe-incline-machine', 'Développé incliné machine', 'machines-haut', 'salle', ['m-incline-press']),
+  it('developpe-decline-machine', 'Développé décliné machine', 'machines-haut', 'salle', ['m-decline-press']),
+  it('developpe-epaules-machine', 'Développé épaules machine', 'machines-haut', 'salle', ['m-shoulder-press']),
+  it('elevations-laterales-machine', 'Élévations latérales machine', 'machines-haut', 'salle', ['m-lateral-raise']),
+  it('oiseau-machine', 'Oiseau inversé machine', 'machines-haut', 'salle', ['m-rear-delt']),
+  it('rowing-machine', 'Rowing machine assis (poitrine appuyée)', 'machines-haut', 'salle', ['m-row']),
+  it('t-bar-row', 'T-bar row (rowing en T)', 'machines-haut', 'salle', ['m-t-bar']),
+  it('tirage-horizontal', 'Tirage horizontal machine', 'machines-haut', 'salle', ['m-low-row']),
+  it('tirage-vertical-machine', 'Tirage vertical machine', 'machines-haut', 'salle', ['m-lat-pulldown']),
+  it('pullover-machine', 'Pull-over machine', 'machines-haut', 'salle', ['m-pullover']),
+  it('curl-machine', 'Curl biceps machine', 'machines-haut', 'salle', ['m-curl']),
+  it('triceps-machine', 'Extension triceps machine', 'machines-haut', 'salle', ['m-triceps']),
+  it('dips-machine', 'Dips guidés / assistés', 'machines-haut', 'salle', ['m-dips']),
+  it('traction-assistee', 'Machine à tractions assistées', 'machines-haut', 'salle', ['m-assisted-pullup', 'barre-traction']),
+  it('shrug-machine', 'Machine à shrugs (trapèzes)', 'machines-haut', 'salle', ['m-shrug']),
+  it('abdos-machine', 'Crunch machine (abdos)', 'machines-haut', 'salle', ['m-ab-crunch']),
+  it('rotary-torso', 'Rotation du buste (rotary torso)', 'machines-haut', 'salle', ['m-rotary']),
+  it('lombaires-machine', 'Extension lombaires machine', 'machines-haut', 'salle', ['m-back-ext']),
 
   // -------------------------- Machines bas du corps -------------------------
-  it('presse-45', 'Presse à cuisses 45°', 'machines-bas', 'salle', ['machines']),
-  it('presse-horizontale', 'Presse à cuisses horizontale', 'machines-bas', 'salle', ['machines']),
-  it('hack-squat', 'Hack squat', 'machines-bas', 'salle', ['machines']),
-  it('pendulum-squat', 'Pendulum squat', 'machines-bas', 'salle', ['machines']),
-  it('belt-squat', 'Belt squat', 'machines-bas', 'salle', ['machines']),
-  it('leg-extension', 'Leg extension', 'machines-bas', 'salle', ['machines']),
-  it('leg-curl-allonge', 'Leg curl allongé', 'machines-bas', 'salle', ['machines']),
-  it('leg-curl-assis', 'Leg curl assis', 'machines-bas', 'salle', ['machines']),
-  it('adducteurs', 'Machine adducteurs', 'machines-bas', 'salle', ['machines']),
-  it('abducteurs', 'Machine abducteurs', 'machines-bas', 'salle', ['machines']),
-  it('mollets-debout', 'Mollets debout machine', 'machines-bas', 'salle', ['machines']),
-  it('mollets-assis', 'Mollets assis machine', 'machines-bas', 'salle', ['machines']),
-  it('hip-thrust-machine', 'Hip thrust machine', 'machines-bas', 'salle', ['machines']),
-  it('glute-kickback', 'Glute kickback machine', 'machines-bas', 'salle', ['machines']),
-  it('multi-hip', 'Multi-hip machine', 'machines-bas', 'salle', ['machines']),
-  it('ghd', 'Banc GHD (glute-ham developer)', 'machines-bas', 'salle'),
-  it('reverse-hyper', 'Reverse hyper', 'machines-bas', 'salle'),
+  it('presse-45', 'Presse à cuisses 45°', 'machines-bas', 'salle', ['m-leg-press']),
+  it('presse-horizontale', 'Presse à cuisses horizontale', 'machines-bas', 'salle', ['m-leg-press']),
+  it('hack-squat', 'Hack squat', 'machines-bas', 'salle', ['m-hack-squat']),
+  it('pendulum-squat', 'Pendulum squat', 'machines-bas', 'salle', ['m-pendulum']),
+  it('belt-squat', 'Belt squat', 'machines-bas', 'salle', ['m-belt-squat']),
+  it('leg-extension', 'Leg extension', 'machines-bas', 'salle', ['m-leg-extension']),
+  it('leg-curl-allonge', 'Leg curl allongé', 'machines-bas', 'salle', ['m-leg-curl-lying']),
+  it('leg-curl-assis', 'Leg curl assis', 'machines-bas', 'salle', ['m-leg-curl-seated']),
+  it('adducteurs', 'Machine adducteurs', 'machines-bas', 'salle', ['m-adductor']),
+  it('abducteurs', 'Machine abducteurs', 'machines-bas', 'salle', ['m-abductor']),
+  it('mollets-debout', 'Mollets debout machine', 'machines-bas', 'salle', ['m-calf-standing']),
+  it('mollets-assis', 'Mollets assis machine', 'machines-bas', 'salle', ['m-calf-seated']),
+  it('hip-thrust-machine', 'Hip thrust machine', 'machines-bas', 'salle', ['m-hip-thrust']),
+  it('glute-kickback', 'Glute kickback machine', 'machines-bas', 'salle', ['m-glute-kickback']),
+  it('multi-hip', 'Multi-hip machine', 'machines-bas', 'salle', ['m-multi-hip']),
+  it('ghd', 'Banc GHD (glute-ham developer)', 'machines-bas', 'salle', ['ghd', 'banc-lombaires']),
+  it('reverse-hyper', 'Reverse hyper', 'machines-bas', 'salle', ['m-reverse-hyper']),
 
   // ---------------------------------- Cardio --------------------------------
   it('tapis-course', 'Tapis de course', 'cardio', 'both', [], undefined, 'footprints'),
@@ -180,26 +180,26 @@ export const EQUIPMENT_CATALOG: EquipItem[] = [
   it('stepper', 'Escalier / Stairmaster', 'cardio', 'salle', [], undefined, 'mountain'),
   it('air-bike', 'Air bike', 'cardio', 'both', [], undefined, 'zap'),
   it('ski-erg', 'Ski erg', 'cardio', 'salle', [], undefined, 'waves'),
-  it('corde-sauter', 'Corde à sauter', 'cardio', 'both', [], undefined, 'timer'),
+  it('corde-sauter', 'Corde à sauter', 'cardio', 'both', ['corde-sauter'], undefined, 'timer'),
   it('tapis-incline', 'Tapis incliné / trail', 'cardio', 'salle', [], undefined, 'mountain'),
 
   // ------------------------ Poids du corps et fonctionnel -------------------
   it('barre-traction', 'Barre de traction (porte ou mur)', 'fonctionnel', 'both', ['barre-traction'], undefined, 'pullup'),
-  it('anneaux', 'Anneaux de gymnastique', 'fonctionnel', 'both', ['barre-traction'], undefined, 'pullup'),
-  it('suspension', 'Sangles de suspension (type TRX)', 'fonctionnel', 'both', [], undefined, 'pullup'),
+  it('anneaux', 'Anneaux de gymnastique', 'fonctionnel', 'both', ['barre-traction', 'suspension', 'dips-bar'], undefined, 'pullup'),
+  it('suspension', 'Sangles de suspension (type TRX)', 'fonctionnel', 'both', ['suspension'], undefined, 'pullup'),
   it('espalier', 'Espalier', 'fonctionnel', 'both', ['barre-traction'], undefined, 'pullup'),
-  it('barres-dips', 'Barres à dips', 'fonctionnel', 'both', [], undefined, 'pullup'),
-  it('parallettes', 'Parallettes', 'fonctionnel', 'both', [], undefined, 'pullup'),
-  it('corde-grimper', 'Corde à grimper', 'fonctionnel', 'salle', [], undefined, 'pullup'),
+  it('barres-dips', 'Barres à dips', 'fonctionnel', 'both', ['dips-bar'], undefined, 'pullup'),
+  it('parallettes', 'Parallettes', 'fonctionnel', 'both', ['dips-bar'], undefined, 'pullup'),
+  it('corde-grimper', 'Corde à grimper', 'fonctionnel', 'salle', ['corde-grimper'], undefined, 'pullup'),
   it('box-pliometrique', 'Box pliométrique', 'fonctionnel', 'both', ['box'], undefined, 'square'),
   it('step-aerobic', 'Step / marche réglable', 'fonctionnel', 'both', ['box'], undefined, 'square'),
   it('tapis-sol', 'Tapis de sol', 'fonctionnel', 'both', [], undefined, 'rect'),
-  it('roue-abdos', 'Roue abdominale', 'fonctionnel', 'both', [], undefined, 'circle'),
+  it('roue-abdos', 'Roue abdominale', 'fonctionnel', 'both', ['roue-abdos'], undefined, 'circle'),
   it('elastiques', 'Bandes élastiques de résistance', 'fonctionnel', 'both', ['elastiques'], undefined, 'link'),
   it('mini-bands', 'Mini-bands (fessiers, hanches)', 'fonctionnel', 'both', ['elastiques'], undefined, 'link'),
   it('tubes-resistance', 'Tubes de résistance avec poignées', 'fonctionnel', 'both', ['elastiques'], undefined, 'link'),
   it('swiss-ball', 'Ballon de gym (swiss ball)', 'fonctionnel', 'both', ['swiss-ball'], undefined, 'circle'),
-  it('battle-rope', 'Corde ondulatoire (battle rope)', 'fonctionnel', 'both', [], undefined, 'waves'),
+  it('battle-rope', 'Corde ondulatoire (battle rope)', 'fonctionnel', 'both', ['battle-rope'], undefined, 'waves'),
   it('foam-roller', 'Rouleau de massage', 'fonctionnel', 'both', [], undefined, 'rect'),
   it('balle-massage', 'Balle de massage', 'fonctionnel', 'both', [], undefined, 'circle'),
 
@@ -223,11 +223,27 @@ export const EQUIPMENT_CATALOG: EquipItem[] = [
 
   // ----------------------- Performance et force athlétique ------------------
   it('traineau', 'Traîneau (sled)', 'performance', 'both', ['traineau'], undefined, 'mountain'),
-  it('pneu', 'Pneu de tracteur', 'performance', 'both', [], undefined, 'circle'),
-  it('sac-bulgare', 'Sac bulgare', 'performance', 'both', [], undefined, 'weight'),
-  it('poignees-farmer', 'Poignées de farmer walk', 'performance', 'salle', [], 'plate', 'weight'),
+  it('pneu', 'Pneu de tracteur', 'performance', 'both', ['pneu'], undefined, 'circle'),
+  it('sac-bulgare', 'Sac bulgare', 'performance', 'both', ['sac-lourd'], undefined, 'weight'),
+  it('poignees-farmer', 'Poignées de farmer walk', 'performance', 'salle', ['farmer'], 'plate', 'weight'),
   it('massue', 'Massue / macebell', 'performance', 'both', [], undefined, 'grip'),
   it('enclume', 'Pierres d\'Atlas', 'performance', 'salle', [], undefined, 'circle'),
+  // --------------------- Ajouts : salles commerciales, prépa physique, home gym ---------------------
+  it('leg-curl-debout', 'Leg curl debout (unilatéral)', 'machines-bas', 'salle', ['m-leg-curl-standing']),
+  it('power-tower', 'Station dips / tractions / relevés de jambes (power tower)', 'fonctionnel', 'both', ['barre-traction', 'dips-bar'], undefined, 'pullup'),
+  it('barre-fixe-exterieure', 'Barre fixe extérieure (street workout)', 'fonctionnel', 'both', ['barre-traction'], undefined, 'pullup'),
+  it('prowler', 'Prowler (traîneau à pousser)', 'performance', 'both', ['traineau'], undefined, 'mountain'),
+  it('rack-demi', 'Demi-rack à squat', 'racks', 'both', ['rack']),
+  it('safety-squat-bar', 'Barre de squat « safety »', 'libres', 'both', ['barre'], 'bar', 'grip'),
+  it('smith-maison', 'Smith machine / multipower (maison)', 'racks', 'both', ['smith']),
+  it('leg-press-maison', 'Presse à cuisses (maison, à disques)', 'machines-bas', 'both', ['m-leg-press']),
+  it('hack-squat-maison', 'Hack squat (maison, à disques)', 'machines-bas', 'both', ['m-hack-squat']),
+  it('leg-curl-extension-maison', 'Machine leg curl + leg extension (maison)', 'machines-bas', 'both', ['m-leg-extension', 'm-leg-curl-lying']),
+  it('banc-hyperextension-maison', 'Banc à lombaires (maison)', 'bancs', 'both', ['banc-lombaires']),
+  it('echelle-agilite', "Échelle d'agilité", 'performance', 'both', [], undefined, 'footprints'),
+  it('haies-pliometriques', 'Haies pliométriques', 'performance', 'both', [], undefined, 'footprints'),
+  it('cones-plots', 'Plots et cônes', 'performance', 'both', [], undefined, 'footprints'),
+  it('poids-cheville', 'Poids de cheville / de poignet', 'accessoires', 'both', [], undefined, 'weight'),
 ];
 
 export const EQUIPMENT_BY_ID: Record<string, EquipItem> = Object.fromEntries(EQUIPMENT_CATALOG.map((e) => [e.id, e]));
@@ -253,11 +269,16 @@ export function itemsForPlace(place: 'maison' | 'salle'): EquipItem[] {
   return EQUIPMENT_CATALOG.filter((e) => place === 'salle' || e.scope === 'both');
 }
 
-/** Capacités déduites du matériel coché. */
+/** Capacités déduites du matériel coché, avec leurs implications (une poulie réglable fait aussi poulie haute et basse...). */
 export function capabilitiesFor(ids: EquipmentId[]): Capability[] {
   const caps = new Set<Capability>();
   for (const id of ids) EQUIPMENT_BY_ID[id]?.provides.forEach((c) => caps.add(c));
   if (caps.has('barre') && caps.has('disques')) caps.add('barre-disques');
+  if (caps.has('poulies')) {
+    caps.add('poulie-haute');
+    caps.add('poulie-basse');
+  }
+  if (caps.has('banc-reglable')) caps.add('banc-droit');
   return Array.from(caps);
 }
 
@@ -279,29 +300,68 @@ export function weightsFor(profile: Pick<UserProfile, 'place' | 'equipment'>, ki
 // Préréglages et migration de l'ancienne liste de matériel (8 éléments)
 // ---------------------------------------------------------------------------
 
-export const PRESETS: { id: string; label: string; place: 'maison' | 'salle'; ids: EquipmentId[] }[] = [
+export interface EquipmentPreset {
+  id: string;
+  label: string;
+  desc: string;
+  place: 'maison' | 'salle';
+  ids: EquipmentId[];
+}
+
+export const PRESETS: EquipmentPreset[] = [
   {
-    id: 'salle-complete',
-    label: 'Salle complète',
+    id: 'grande-salle',
+    label: 'Grande salle commerciale',
+    desc: "Machines guidées et convergentes, presses, poulies vis-à-vis, Smith, racks, haltères, cardio.",
     place: 'salle',
-    ids: EQUIPMENT_CATALOG.filter((e) => e.category !== 'accessoires').map((e) => e.id),
-  },
-  {
-    id: 'maison-basique',
-    label: 'Maison basique',
-    place: 'maison',
-    ids: ['halteres-reglables', 'banc-reglable', 'barre-traction', 'tapis-sol', 'elastiques'],
-  },
-  {
-    id: 'maison-complete',
-    label: 'Home gym complet',
-    place: 'maison',
     ids: [
-      'halteres-reglables', 'kettlebell-fonte', 'barre-olympique', 'disques-olympiques', 'banc-reglable',
-      'cage-squat', 'poulie-murale', 'barre-traction', 'tapis-sol', 'elastiques', 'box-pliometrique',
+      'halteres-rubber', 'kettlebell-vinyle', 'barre-olympique', 'barre-ez', 'disques-olympiques', 'medecine-ball',
+      'banc-plat', 'banc-reglable', 'banc-incline-fixe', 'banc-decline', 'banc-scott', 'banc-abdos', 'banc-lombaires', 'chaise-romaine', 'banc-militaire',
+      'rack-squat', 'cage-squat', 'supports-developpe', 'smith', 'stand-barre-curl',
+      'poulie-haute', 'poulie-basse', 'poulie-reglable', 'crossover', 'station-tirage', 'rowing-poulie', 'corde-triceps', 'barre-v-poulie', 'barre-droite-poulie', 'sangle-cheville',
+      'pec-deck', 'developpe-convergent', 'developpe-incline-machine', 'developpe-decline-machine', 'developpe-epaules-machine', 'elevations-laterales-machine', 'oiseau-machine',
+      'rowing-machine', 't-bar-row', 'tirage-horizontal', 'tirage-vertical-machine', 'pullover-machine', 'curl-machine', 'triceps-machine', 'dips-machine', 'traction-assistee',
+      'shrug-machine', 'abdos-machine', 'rotary-torso', 'lombaires-machine',
+      'presse-45', 'presse-horizontale', 'hack-squat', 'leg-extension', 'leg-curl-allonge', 'leg-curl-assis', 'adducteurs', 'abducteurs', 'mollets-debout', 'mollets-assis',
+      'hip-thrust-machine', 'glute-kickback', 'multi-hip',
+      'tapis-course', 'velo-appartement', 'rameur', 'elliptique', 'stepper', 'air-bike',
+      'barre-traction', 'barres-dips', 'tapis-sol', 'swiss-ball', 'foam-roller', 'elastiques', 'box-pliometrique', 'step-aerobic', 'suspension',
     ],
   },
-  { id: 'aucun', label: 'Aucun matériel', place: 'maison', ids: [] },
+  {
+    id: 'salle-prepa',
+    label: 'Salle indépendante / Prépa physique',
+    desc: 'Poids libres, trap bar, kettlebells, traîneau, pneu, box, sangles, anneaux, proprioception, quelques machines clés.',
+    place: 'salle',
+    ids: [
+      'halteres-fixes', 'kettlebell-fonte', 'kettlebell-competition', 'barre-olympique', 'barre-multiprise', 'trap-bar', 'safety-squat-bar',
+      'disques-olympiques', 'disques-bumper', 'disques-fractionnes', 'medecine-ball', 'slam-ball', 'gilet-leste', 'sac-sable',
+      'banc-plat', 'banc-reglable', 'rack-squat', 'cage-squat', 'plateforme-souleve', 'landmine', 'supports-developpe', 'poulie-reglable', 'crossover',
+      'anneaux', 'suspension', 'barres-dips', 'parallettes', 'barre-traction', 'espalier', 'corde-grimper', 'box-pliometrique', 'step-aerobic',
+      'traineau', 'prowler', 'pneu', 'sac-bulgare', 'poignees-farmer', 'massue', 'battle-rope',
+      'bosu', 'plateau-freeman', 'balance-board', 'coussin-equilibre', 'elastiques', 'mini-bands', 'swiss-ball', 'ghd', 'banc-lombaires', 'reverse-hyper',
+      'presse-45', 'hack-squat', 'leg-curl-allonge', 'leg-extension',
+      'tapis-course', 'rameur', 'air-bike', 'ski-erg', 'corde-sauter', 'tapis-incline',
+      'foam-roller', 'tapis-sol', 'sangles-poignets', 'ceinture-lombaire', 'echelle-agilite', 'haies-pliometriques', 'cones-plots',
+    ],
+  },
+  {
+    id: 'home-gym',
+    label: 'Home gym',
+    desc: 'Haltères réglables, barre et disques, banc réglable, demi-rack, barre de traction, élastiques, box.',
+    place: 'maison',
+    ids: [
+      'halteres-reglables', 'kettlebell-fonte', 'barre-olympique', 'barre-ez', 'disques-olympiques', 'colliers', 'banc-reglable', 'rack-demi', 'power-tower',
+      'elastiques', 'mini-bands', 'tapis-sol', 'box-pliometrique', 'poulie-murale', 'corde-sauter', 'foam-roller', 'swiss-ball', 'suspension', 'roue-abdos',
+    ],
+  },
+  {
+    id: 'minimaliste',
+    label: 'Poids du corps / Minimaliste',
+    desc: 'Un tapis et des élastiques : séances au poids du corps, partout.',
+    place: 'maison',
+    ids: ['tapis-sol', 'elastiques'],
+  },
 ];
 
 export const LEGACY_EQUIPMENT: Record<string, EquipmentId[]> = {

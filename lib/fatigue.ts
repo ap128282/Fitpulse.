@@ -67,7 +67,8 @@ export function computeFatigue(history: HistorySession[], now: Date = new Date()
       let weighted = 0;
       for (const set of e.sets) weighted += (set.rir <= 1 ? 1.25 : set.rir >= 3 ? 0.8 : 1) * technique;
       contributions.push({ muscle: e.muscle, value: weighted, atHours: age });
-      for (const [m, k] of SYNERGISTS[e.muscle] ?? []) contributions.push({ muscle: m, value: weighted * k, atHours: age });
+      const secondary: [Muscle, number][] = meta?.secondary?.length ? meta.secondary.map((m) => [m, 0.35]) : SYNERGISTS[e.muscle] ?? [];
+      for (const [m, k] of secondary) contributions.push({ muscle: m, value: weighted * k, atHours: age });
       last[e.muscle] = Math.min(last[e.muscle] ?? Infinity, age);
     }
   }

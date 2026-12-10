@@ -57,6 +57,8 @@ export interface ActiveWorkout {
   /** Durée prévue (minutes) et ajustements de temps faits par l'IA. */
   plannedMin?: number;
   notes?: string[];
+  /** Explication globale des choix de la séance. */
+  rationale?: string;
 }
 
 export interface BodyMetric {
@@ -270,6 +272,7 @@ export const useStore = create<State>()(
             exercises: plan.exercises.map(toActive),
             plannedMin: plan.estimatedMin,
             notes: plan.budget?.notes,
+            rationale: plan.rationale,
           },
           restEndsAt: null,
         });
