@@ -22,7 +22,8 @@ import {
   WARMUP_REST_SECONDS,
 } from './ai-engine';
 import { DEFAULT_PROFILE, sanitizeProfile } from './profile';
-import type { MealEntry, MealPlan, MeasurementEntry, Place, WeekPlan } from './types';
+import type { CustomExercise, CustomWorkout, MealEntry, MealPlan, MeasurementEntry, Place, WeekPlan, WeekSchedule } from './types';
+import { defaultCustomExercise, toPlannedWorkout, uid as customUid } from './myWorkouts';
 import { syncBodyWeight, syncSession } from './sync';
 
 // ---------------------------------------------------------------------------
@@ -59,6 +60,8 @@ export interface ActiveWorkout {
   notes?: string[];
   /** Explication globale des choix de la séance. */
   rationale?: string;
+  /** Séance personnalisée d'origine (« Mes séances »). */
+  customId?: string;
 }
 
 export interface BodyMetric {
@@ -150,6 +153,7 @@ export function buildSummary(active: ActiveWorkout, history: HistorySession[]): 
     focus: active.focus,
     goal: active.goal,
     exercises,
+    customId: active.customId,
   };
   return { session, prs };
 }
@@ -185,7 +189,11 @@ interface State {
   plan: MealPlan | null;
   shoppingChecked: Record<string, boolean>;
   measurementLog: MeasurementEntry[];
+  /** Planning généré par le Coach IA (jamais modifié par « Mes séances »). */
   weekPlan: WeekPlan | null;
+  /** Séances créées par l'utilisateur et leur programme hebdomadaire : indépendants du Coach IA. */
+  customWorkouts: CustomWorkout[];
+  schedule: WeekSchedule;
 
   setProfile: (patch: Partial<UserProfile>) => void;
   setPlace: (place: Place) => void;
@@ -214,6 +222,19 @@ interface State {
   addMeasurement: (entry: MeasurementEntry) => void;
   removeMeasurement: (date: string) => void;
   setWeekPlan: (plan: WeekPlan | null) => void;
+  createCustomWorkout: (name?: string, firstSlug?: string) => string;
+  renameCustomWorkout: (id: string, name: string) => void;
+  duplicateCustomWorkout: (id: string) => string | null;
+  deleteCustomWorkout: (id: string) => void;
+  addExerciseToCustom: (id: string, slug: string) => boolean;
+  updateCustomExercise: (id: string, exId: string, patch: Partial<Omit<CustomExercise, 'id' | 'slug'>>) => void;
+  removeCustomExercise: (id: string, exId: string) => void;
+  moveCustomExercise: (id: string, exId: string, delta: -1 | 1) => void;
+  assignToDay: (day: number, workoutId: string) => void;
+  unassignFromDay: (day: number, workoutId: string) => void;
+  moveAssignment: (workoutId: string, fromDay: number, toDay: number) => void;
+  startCustomWorkout: (id: string) => boolean;
+  setCustomWorkouts: (workouts: CustomWorkout[], schedule: WeekSchedule) => void;
 }
 
 export const useStore = create<State>()(
@@ -231,6 +252,8 @@ export const useStore = create<State>()(
       shoppingChecked: {},
       measurementLog: [],
       weekPlan: null,
+      customWorkouts: [],
+      schedule: {},
 
       setProfile: (patch) => set((s) => ({ profile: { ...s.profile, ...patch } })),
 
@@ -273,6 +296,7 @@ export const useStore = create<State>()(
             plannedMin: plan.estimatedMin,
             notes: plan.budget?.notes,
             rationale: plan.rationale,
+            customId: plan.customId,
           },
           restEndsAt: null,
         });
@@ -482,6 +506,116 @@ export const useStore = create<State>()(
       removeMeasurement: (date) => set((s) => ({ measurementLog: s.measurementLog.filter((m) => m.date !== date) })),
 
       setWeekPlan: (weekPlan) => set({ weekPlan }),
+
+      // ----------------------------------------------------------------------------------
+      // « Mes séances » : séances personnalisées et programme de la semaine
+      // ----------------------------------------------------------------------------------
+      createCustomWorkout: (name, firstSlug) => {
+        const { profile, history, customWorkouts } = get();
+        const now = new Date().toISOString();
+        const first = firstSlug ? defaultCustomExercise(firstSlug, profile, history) : null;
+        const workout: CustomWorkout = {
+          id: customUid(),
+          name: (name ?? '').trim().slice(0, 60) || `Séance ${customWorkouts.length + 1}`,
+          createdAt: now,
+          updatedAt: now,
+          exercises: first ? [first] : [],
+        };
+        set({ customWorkouts: [...customWorkouts, workout] });
+        return workout.id;
+      },
+
+      renameCustomWorkout: (id, name) =>
+        set((s) => ({
+          customWorkouts: s.customWorkouts.map((w) => (w.id === id ? { ...w, name: name.slice(0, 60), updatedAt: new Date().toISOString() } : w)),
+        })),
+
+      duplicateCustomWorkout: (id) => {
+        const src = get().customWorkouts.find((w) => w.id === id);
+        if (!src) return null;
+        const now = new Date().toISOString();
+        const copy: CustomWorkout = {
+          ...src,
+          id: customUid(),
+          name: `${src.name} (copie)`.slice(0, 60),
+          createdAt: now,
+          updatedAt: now,
+          exercises: src.exercises.map((e) => ({ ...e, id: customUid() })),
+        };
+        set((s) => ({ customWorkouts: [...s.customWorkouts, copy] }));
+        return copy.id;
+      },
+
+      deleteCustomWorkout: (id) =>
+        set((s) => ({
+          customWorkouts: s.customWorkouts.filter((w) => w.id !== id),
+          schedule: Object.fromEntries(Object.entries(s.schedule).map(([d, ids]) => [d, ids.filter((x) => x !== id)])),
+        })),
+
+      addExerciseToCustom: (id, slug) => {
+        const { profile, history } = get();
+        const ex = defaultCustomExercise(slug, profile, history);
+        if (!ex) return false;
+        set((s) => ({
+          customWorkouts: s.customWorkouts.map((w) => (w.id === id ? { ...w, exercises: [...w.exercises, ex], updatedAt: new Date().toISOString() } : w)),
+        }));
+        return true;
+      },
+
+      updateCustomExercise: (id, exId, patch) =>
+        set((s) => ({
+          customWorkouts: s.customWorkouts.map((w) =>
+            w.id !== id ? w : { ...w, updatedAt: new Date().toISOString(), exercises: w.exercises.map((e) => (e.id === exId ? { ...e, ...patch } : e)) }
+          ),
+        })),
+
+      removeCustomExercise: (id, exId) =>
+        set((s) => ({
+          customWorkouts: s.customWorkouts.map((w) => (w.id !== id ? w : { ...w, updatedAt: new Date().toISOString(), exercises: w.exercises.filter((e) => e.id !== exId) })),
+        })),
+
+      moveCustomExercise: (id, exId, delta) =>
+        set((s) => ({
+          customWorkouts: s.customWorkouts.map((w) => {
+            if (w.id !== id) return w;
+            const i = w.exercises.findIndex((e) => e.id === exId);
+            const j = i + delta;
+            if (i < 0 || j < 0 || j >= w.exercises.length) return w;
+            const list = [...w.exercises];
+            [list[i], list[j]] = [list[j], list[i]];
+            return { ...w, exercises: list, updatedAt: new Date().toISOString() };
+          }),
+        })),
+
+      assignToDay: (day, workoutId) =>
+        set((s) => {
+          const key = String(day);
+          const ids = s.schedule[key] ?? [];
+          return ids.includes(workoutId) ? s : { schedule: { ...s.schedule, [key]: [...ids, workoutId] } };
+        }),
+
+      unassignFromDay: (day, workoutId) =>
+        set((s) => ({ schedule: { ...s.schedule, [String(day)]: (s.schedule[String(day)] ?? []).filter((x) => x !== workoutId) } })),
+
+      moveAssignment: (workoutId, fromDay, toDay) =>
+        set((s) => {
+          if (fromDay === toDay) return s;
+          const from = (s.schedule[String(fromDay)] ?? []).filter((x) => x !== workoutId);
+          const to = s.schedule[String(toDay)] ?? [];
+          return { schedule: { ...s.schedule, [String(fromDay)]: from, [String(toDay)]: to.includes(workoutId) ? to : [...to, workoutId] } };
+        }),
+
+      /** Lance une séance personnalisée avec le lecteur existant (WorkoutLogger). */
+      startCustomWorkout: (id) => {
+        const { customWorkouts, profile } = get();
+        const cw = customWorkouts.find((w) => w.id === id);
+        const planned = cw ? toPlannedWorkout(cw, profile) : null;
+        if (!planned) return false;
+        get().startWorkout(planned);
+        return true;
+      },
+
+      setCustomWorkouts: (customWorkouts, schedule) => set({ customWorkouts, schedule }),
     }),
     {
       name: 'fitpulse-store-v1',
@@ -499,6 +633,8 @@ export const useStore = create<State>()(
         shoppingChecked: s.shoppingChecked,
         measurementLog: s.measurementLog,
         weekPlan: s.weekPlan,
+        customWorkouts: s.customWorkouts,
+        schedule: s.schedule,
       }),
       // Anciennes versions : "prefs" (v1) puis profil à 8 équipements (v2) deviennent le profil complet (historique conservé).
       migrate: (persisted, version) => {

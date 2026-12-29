@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { Activity, AlertTriangle, Bell, Bot, Building2, CalendarDays, Clock, Dumbbell, Flame, Home, Play, Ruler, Trophy, Zap } from 'lucide-react';
 import ExerciseDemo from '@/components/ExerciseDemo';
 import ExpressSheet from '@/components/ExpressSheet';
+import { useLaunch } from '@/components/myworkouts/useLaunch';
+import { estimateMinutes, todayIndex, workoutsOnDay } from '@/lib/myWorkouts';
 import { dayKey, useHydrated, useStore } from '@/lib/store';
 import { useAuthEmail } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -52,6 +54,9 @@ export default function DashboardPage() {
   const meals = useStore((s) => s.meals);
   const email = useAuthEmail();
   const [expressOpen, setExpressOpen] = useState(false);
+  const customWorkouts = useStore((s) => s.customWorkouts);
+  const schedule = useStore((s) => s.schedule);
+  const launchCustom = useLaunch();
   const measurementLog = useStore((s) => s.measurementLog);
   const fatigue = useMemo(() => computeFatigue(history), [history]);
 
@@ -188,10 +193,46 @@ export default function DashboardPage() {
                 <Dumbbell size={16} className="text-royal-light" />
                 Historique
               </Link>
+              <Link href="/my-workouts" className="panel flex items-center gap-2 p-3 text-sm font-bold">
+                <Dumbbell size={16} className="text-royal-light" />
+                Mes séances
+              </Link>
+              <Link href="/my-workouts?view=calendrier" className="panel flex items-center gap-2 p-3 text-sm font-bold">
+                <CalendarDays size={16} className="text-royal-light" />
+                Mon calendrier
+              </Link>
             </div>
           </section>
         );
       })()}
+
+      {/* Programme personnel du jour (Mes séances) */}
+      {!active &&
+        (() => {
+          const todays = workoutsOnDay(todayIndex(), schedule, customWorkouts);
+          if (todays.length === 0) return null;
+          return (
+            <section className="card-cream p-4" aria-label="Mon programme du jour">
+              <p className="text-xs font-bold uppercase tracking-widest text-royal">Mon programme du jour</p>
+              <ul className="mt-2 space-y-2">
+                {todays.map((w) => (
+                  <li key={w.id} className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-display text-2xl font-bold uppercase leading-tight">{w.name}</p>
+                      <p className="text-xs text-muted-ink">
+                        {w.exercises.length} exercice{w.exercises.length > 1 ? 's' : ''} · environ {estimateMinutes(w, profile)} min
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => launchCustom(w.id)} className="btn-royal shrink-0 !px-4 !py-2.5">
+                      <Play size={16} />
+                      Lancer
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })()}
 
       {/* Séance Express */}
       {!active && (

@@ -42,6 +42,9 @@ import type { SwapResponse, SwapSuggestion } from '@/lib/types';
 
 const fmt = (n: number) => String(Number(n.toFixed(2)));
 
+/** « 10 reps » quand la cible est fixe (séance personnalisée), « 6–10 reps » pour une fourchette. */
+const rangeText = (r: [number, number], hold: boolean) => `${r[0] === r[1] ? r[0] : `${r[0]}–${r[1]}`} ${hold ? 's' : 'reps'}`;
+
 // ---------------------------------------------------------------------------
 // Chrono de séance
 // ---------------------------------------------------------------------------
@@ -545,7 +548,7 @@ export default function WorkoutLogger() {
                       <span>·</span>
                       <span>{ex.mechanic === 'polyarticulaire' ? 'Polyarticulaire' : 'Isolation'}</span>
                       <span>·</span>
-                      <span>{hold ? `${ex.repRange[0]}–${ex.repRange[1]} s` : `${ex.repRange[0]}–${ex.repRange[1]} reps`}</span>
+                      <span>{rangeText(ex.repRange, hold)}</span>
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-1.5">

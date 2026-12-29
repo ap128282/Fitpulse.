@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
-import { pullProfile, pushProfile } from '@/lib/sync';
+import { pullPrograms, pullProfile, pushPrograms, pushProfile } from '@/lib/sync';
 import { sanitizeProfile } from '@/lib/profile';
 import { useHydrated, useStore } from '@/lib/store';
 
@@ -19,6 +19,8 @@ const OWNER_KEY = 'fitpulse-owner';
 export default function AuthSync() {
   const hydrated = useHydrated();
   const profile = useStore((s) => s.profile);
+  const customWorkouts = useStore((s) => s.customWorkouts);
+  const schedule = useStore((s) => s.schedule);
   const userId = useRef<string | null>(null);
   const ready = useRef(false);
 
@@ -48,6 +50,8 @@ export default function AuthSync() {
           meals: [],
           plan: null,
           shoppingChecked: {},
+          customWorkouts: [],
+          schedule: {},
         });
       }
       try {
@@ -62,6 +66,17 @@ export default function AuthSync() {
         useStore.setState({ profile: sanitizeProfile({ ...(remote as object), onboarded: true }) });
       } else if (useStore.getState().profile.onboarded) {
         await pushProfile(useStore.getState().profile);
+      }
+      // Séances personnalisées : le compte fait foi ; sinon on envoie celles de cet appareil.
+      const programs = (await pullPrograms()) as { customWorkouts?: unknown; schedule?: unknown } | null;
+      if (!active || userId.current !== uid) return;
+      if (programs && Array.isArray(programs.customWorkouts)) {
+        useStore.getState().setCustomWorkouts(
+          programs.customWorkouts as ReturnType<typeof useStore.getState>['customWorkouts'],
+          (programs.schedule && typeof programs.schedule === 'object' ? programs.schedule : {}) as ReturnType<typeof useStore.getState>['schedule']
+        );
+      } else if (useStore.getState().customWorkouts.length > 0) {
+        await pushPrograms({ customWorkouts: useStore.getState().customWorkouts, schedule: useStore.getState().schedule });
       }
       ready.current = true;
     };
@@ -82,6 +97,12 @@ export default function AuthSync() {
     const id = setTimeout(() => void pushProfile(profile), 1500);
     return () => clearTimeout(id);
   }, [profile]);
+
+  useEffect(() => {
+    if (!supabase || !ready.current || !userId.current) return;
+    const id = setTimeout(() => void pushPrograms({ customWorkouts, schedule }), 1500);
+    return () => clearTimeout(id);
+  }, [customWorkouts, schedule]);
 
   return null;
 }

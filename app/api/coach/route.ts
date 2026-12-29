@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { askCoach, askReport, askSwap, isGeminiConfigured } from '@/lib/gemini';
+import { askCoach, askLoads, askReport, askSwap, isGeminiConfigured } from '@/lib/gemini';
 import { alternativesFor } from '@/lib/ai-engine';
 import { EXERCISE_BY_SLUG } from '@/lib/exercises';
 import { sanitizeProfile } from '@/lib/profile';
@@ -67,6 +67,43 @@ export async function POST(req: Request) {
       console.error('Gemini (alternatives) :', err instanceof Error ? err.message : err);
       const res: SwapResponse = { suggestions: [], source: 'local' };
       return NextResponse.json(res);
+    }
+  }
+
+  // --- Mes séances : suggestion de charges ---------------------------------------------------------
+  if (body.mode === 'loads') {
+    if (!isGeminiConfigured()) return NextResponse.json({ suggestions: [], source: 'local' });
+    const num = (v: unknown, min: number, max: number, fb: number) => {
+      const x = typeof v === 'number' ? v : parseFloat(String(v));
+      return Number.isFinite(x) ? Math.min(max, Math.max(min, x)) : fb;
+    };
+    const items = (Array.isArray(body.items) ? body.items : []).slice(0, 25).flatMap((raw) => {
+      const o = (raw ?? {}) as Record<string, unknown>;
+      if (typeof o.slug !== 'string' || !EXERCISE_BY_SLUG[o.slug]) return [];
+      const last = (o.last ?? null) as { date?: unknown; sets?: unknown } | null;
+      const sets = Array.isArray(last?.sets)
+        ? (last!.sets as unknown[]).slice(0, 8).map((x) => {
+            const q = (x ?? {}) as Record<string, unknown>;
+            return { weight: num(q.weight, 0, 600, 0), reps: num(q.reps, 0, 300, 0), rir: num(q.rir, 0, 5, 2) };
+          })
+        : [];
+      return [
+        {
+          slug: o.slug,
+          sets: Math.round(num(o.sets, 1, 10, 3)),
+          reps: Math.round(num(o.reps, 1, 300, 8)),
+          bestWeight: num(o.bestWeight, 0, 600, 0),
+          last: last && sets.length > 0 ? { date: String(last.date ?? '').slice(0, 10), sets } : null,
+        },
+      ];
+    });
+    if (items.length === 0) return NextResponse.json({ suggestions: [], source: 'local' });
+    try {
+      const suggestions = await askLoads({ profile, items });
+      return NextResponse.json({ suggestions, source: 'gemini' });
+    } catch (err) {
+      console.error('Gemini (charges) :', err instanceof Error ? err.message : err);
+      return NextResponse.json({ suggestions: [], source: 'local' });
     }
   }
 

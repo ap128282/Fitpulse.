@@ -24,6 +24,7 @@ import type {
   Focus,
   FoodItemEstimate,
   Goal,
+  LoadSuggestion,
   SwapSuggestion,
   UserProfile,
 } from './types';
@@ -449,4 +450,75 @@ export async function askReport(input: ReportInput): Promise<import('./types').R
   if (!isObj(raw) || typeof raw.analysis !== 'string') throw new Error('Réponse JSON invalide');
   const list = (v: unknown, max: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 300)).slice(0, max) : []);
   return { analysis: raw.analysis.trim().slice(0, 3600), highlights: list(raw.highlights, 3), advice: list(raw.advice, 3) };
+}
+
+// ---------------------------------------------------------------------------
+// Mes séances : suggestion de charges et de répétitions à partir du profil et de l'historique
+// ---------------------------------------------------------------------------
+
+export interface LoadAskItem {
+  slug: string;
+  sets: number;
+  reps: number;
+  bestWeight: number;
+  last: { date: string; sets: { weight: number; reps: number; rir: number }[] } | null;
+}
+
+export async function askLoads(input: { profile: UserProfile; items: LoadAskItem[] }): Promise<LoadSuggestion[]> {
+  const p = input.profile;
+  const known = new Map<string, Exercise>();
+  for (const e of availableExercises(p)) known.set(e.slug, e);
+  // On accepte aussi un exercice hors matériel (l'utilisateur l'a choisi) : on le décrit sans le refuser.
+  const lines = input.items.map((it) => {
+    const e = known.get(it.slug) ?? availableExercises({ ...p, place: 'salle', equipment: { ...p.equipment, gym: Object.keys(EQUIPMENT_BY_ID) } }).find((x) => x.slug === it.slug);
+    if (!e) return null;
+    const hist = it.last
+      ? `dernière séance ${it.last.date} : ${it.last.sets.map((x) => `${x.weight} kg x ${x.reps} (RIR ${x.rir})`).join(', ')} ; charge max ${it.bestWeight} kg`
+      : 'aucun historique';
+    return `${e.slug} | ${e.name} | ${GEAR_LABEL[e.gear]} | incrément ${e.step} kg | prévu : ${it.sets} x ${it.reps}${e.unit === 'sec' ? ' secondes' : ''} | ${hist}`;
+  });
+  const valid = input.items.filter((_, i) => lines[i] !== null);
+  if (valid.length === 0) return [];
+
+  const dumbbells = weightsFor(p, 'dumbbell');
+  const kettlebells = weightsFor(p, 'kettlebell');
+  const system = [
+    'Tu es FitPulse Coach, expert en musculation. Réponds en français, uniquement en JSON.',
+    STYLE_PROMPT[p.coachingStyle],
+    `Profil : ${LEVEL_LABEL[p.level]} (${p.experienceYears} an(s)), ${p.sex}, ${p.age} ans, ${p.weightKg} kg ; objectif ${GOAL_PROMPT[p.goal]} ; sport ${SPORT_LABEL[p.sport]} ; zones sensibles : ${p.sensitiveAreas.map((a) => AREA_LABEL[a]).join(', ') || 'aucune'}.`,
+    p.place === 'maison'
+      ? `À la maison. Haltères disponibles (kg) : ${dumbbells.join(', ') || 'non précisé'} ; kettlebells (kg) : ${kettlebells.join(', ') || 'non précisé'}. Utilise UNIQUEMENT ces poids pour les haltères et kettlebells.`
+      : 'En salle : charges libres, arrondies à l\'incrément indiqué.',
+    '',
+    '## Consignes',
+    '- Pour chaque exercice, propose la charge de travail (kg par série ; 0 pour le poids du corps et les maintiens) cohérente avec l\'historique : surcharge progressive (RIR 1 à 2 visé), +1 répétition ou +1 incrément si la dernière séance était maîtrisée, maintien ou baisse si elle était proche de l\'échec.',
+    '- Sans historique : estimation prudente d\'après le niveau, le poids de corps et le type d\'exercice (mieux vaut trop léger que trop lourd).',
+    '- Tu peux ajuster légèrement séries, répétitions et repos si c\'est cohérent avec l\'objectif et le sport ; sinon laisse les valeurs prévues.',
+    '- "why" : justification pédagogique courte (30 mots maximum) citant l\'historique ou le raisonnement.',
+    '',
+    '## Exercices (slug | nom | charge | incrément | prévu | historique)',
+    ...lines.filter((l): l is string => l !== null),
+    '',
+    'Format : {"suggestions": [{"slug": string, "weight": number, "sets": number, "reps": number, "restSeconds": number, "why": string}]}',
+  ].join('\n');
+
+  const { text } = await generateJson(system, [{ role: 'user', parts: [{ text: 'Propose les charges.' }] }]);
+  const raw = parseJson(text);
+  if (!isObj(raw) || !Array.isArray(raw.suggestions)) throw new Error('Réponse JSON invalide');
+
+  const allowed = new Set(valid.map((v) => v.slug));
+  const out: LoadSuggestion[] = [];
+  for (const s of raw.suggestions) {
+    if (!isObj(s) || typeof s.slug !== 'string' || !allowed.has(s.slug) || out.some((o) => o.slug === s.slug)) continue;
+    out.push({
+      slug: s.slug,
+      weight: Math.round(clamp(toNum(s.weight, 0), 0, 600) * 2) / 2,
+      sets: s.sets === undefined ? undefined : clamp(Math.round(toNum(s.sets, 3)), 1, 8),
+      reps: s.reps === undefined ? undefined : clamp(Math.round(toNum(s.reps, 8)), 1, 200),
+      restSeconds: s.restSeconds === undefined ? undefined : clamp(Math.round(toNum(s.restSeconds, 90)), 15, 600),
+      why: typeof s.why === 'string' ? s.why.slice(0, 260) : '',
+    });
+  }
+  if (out.length === 0) throw new Error('Aucune suggestion valide');
+  return out;
 }

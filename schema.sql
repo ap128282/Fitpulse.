@@ -15,11 +15,13 @@ create table if not exists public.profiles (
   height_cm numeric(5,1),
   default_duration int not null default 45,
   settings jsonb,
+  programs jsonb,
   created_at timestamptz not null default now()
 );
 
 -- Bases déjà créées avec une version précédente : ajoute la colonne du profil et retire l'ancienne contrainte de durée.
 alter table public.profiles add column if not exists settings jsonb;
+alter table public.profiles add column if not exists programs jsonb;
 alter table public.profiles drop constraint if exists profiles_default_duration_check;
 
 -- Création automatique du profil à l'inscription

@@ -98,3 +98,31 @@ export async function pushProfile(profile: unknown): Promise<void> {
     /* la sauvegarde est facultative */
   }
 }
+
+// ---------------------------------------------------------------------------
+// Mes séances : séances personnalisées et programme, sauvegardés sur le compte
+// (colonne « programs » de la table profiles, voir schema.sql)
+// ---------------------------------------------------------------------------
+
+export async function pullPrograms(): Promise<unknown | null> {
+  if (!supabase) return null;
+  try {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return null;
+    const { data } = await supabase.from('profiles').select('programs').eq('id', auth.user.id).maybeSingle();
+    return data?.programs ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function pushPrograms(programs: unknown): Promise<void> {
+  if (!supabase) return;
+  try {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return;
+    await supabase.from('profiles').upsert({ id: auth.user.id, programs }, { onConflict: 'id' });
+  } catch {
+    /* la sauvegarde est facultative */
+  }
+}

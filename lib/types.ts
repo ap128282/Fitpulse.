@@ -206,6 +206,8 @@ export interface PlannedWorkout {
   budget?: TimeBudget;
   /** Explication globale des choix de la séance. */
   rationale?: string;
+  /** Identifiant de la séance personnalisée d'origine (« Mes séances »), le cas échéant. */
+  customId?: string;
 }
 
 export interface TimeBudget {
@@ -269,6 +271,8 @@ export interface HistorySession {
   focus: Focus;
   goal: Goal;
   exercises: { slug: string; name: string; muscle: Muscle; sets: LoggedSet[] }[];
+  /** Séance personnalisée d'origine (« Mes séances »), le cas échéant. */
+  customId?: string;
 }
 
 export type Workout = HistorySession;
@@ -301,7 +305,7 @@ export interface ChatTurn {
   text: string;
 }
 
-export type CoachMode = 'chat' | 'swap' | 'report';
+export type CoachMode = 'chat' | 'swap' | 'report' | 'loads';
 
 export interface ReportAnalysis {
   analysis: string;
@@ -380,4 +384,46 @@ export interface FoodItemEstimate {
   protein: number;
   carbs: number;
   fat: number;
+}
+
+// ---------------------------------------------------------------------------
+// Mes séances : séances créées par l'utilisateur et programme de la semaine
+// ---------------------------------------------------------------------------
+
+/** « manuel » : charge saisie par l'utilisateur ; « ia » : charge suggérée par le coach (Gemini ou, à défaut, le moteur local). */
+export type LoadMode = 'manuel' | 'ia';
+
+export interface CustomExercise {
+  id: string;
+  slug: string;
+  sets: number;
+  /** Répétitions par série, ou durée en secondes pour les maintiens. */
+  reps: number;
+  restSeconds: number;
+  /** Charge en kg (0 = poids du corps). */
+  weight: number;
+  mode: LoadMode;
+  note: string;
+  /** Justification de la suggestion de charge. */
+  aiReason?: string;
+}
+
+export interface CustomWorkout {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  exercises: CustomExercise[];
+}
+
+/** Programme de la semaine : « 0 » (lundi) à « 6 » (dimanche) -> identifiants de séances, dans l'ordre. */
+export type WeekSchedule = Record<string, string[]>;
+
+export interface LoadSuggestion {
+  slug: string;
+  weight: number;
+  sets?: number;
+  reps?: number;
+  restSeconds?: number;
+  why: string;
 }
